@@ -325,7 +325,25 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
         if (shouldAddArrow()) {
             addArrow();
         }
+        liftAboveSiblings();
         animateOpen();
+    }
+
+    /**
+     * Raises the popup above every other view of its container. Views draw in order of Z before the
+     * order they were added in, so the desktop's All Apps panel, raised for its shadow, drew over the
+     * menu of an app inside it.
+     */
+    private void liftAboveSiblings() {
+        ViewGroup container = getPopupContainer();
+        float siblingsZ = 0;
+        for (int i = 0; i < container.getChildCount(); i++) {
+            View child = container.getChildAt(i);
+            if (child == this || child == mArrow) continue;
+            siblingsZ = Math.max(siblingsZ, child.getZ());
+        }
+        setTranslationZ(siblingsZ);
+        mArrow.setTranslationZ(siblingsZ);
     }
 
     protected void setupForDisplay() {
