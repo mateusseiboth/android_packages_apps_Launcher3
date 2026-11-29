@@ -100,8 +100,12 @@ class TaskbarNavLayoutter(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
                 .apply {
-                    gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                    marginEnd = navMarginEnd
+                    // The single bar of a PC has the 3 buttons at the left end of the taskbar.
+                    gravity =
+                        (if (context.isSingleBar) Gravity.START else Gravity.END) or
+                            Gravity.CENTER_VERTICAL
+                    marginStart = if (context.isSingleBar) navMarginEnd else 0
+                    marginEnd = if (context.isSingleBar) 0 else navMarginEnd
                 }
 
         // Ensure order of buttons is correct
