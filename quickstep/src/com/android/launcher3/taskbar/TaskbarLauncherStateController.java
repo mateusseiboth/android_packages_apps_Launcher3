@@ -782,7 +782,10 @@ public class TaskbarLauncherStateController {
             animatorSet.play(taskbarBackgroundAlpha);
         }
 
-        float cornerRoundness = isInLauncher ? 0 : 1;
+        // A PC (desktop form factor) keeps square corners: TaskbarCornerRoundness.
+        float cornerRoundness = TaskbarCornerRoundness.resolve(
+                mControllers.taskbarActivityContext.isDesktopFormFactor(),
+                /* isRoundingRequested= */ !isInLauncher);
 
         if (mControllers.taskbarDesktopModeController.isInDesktopModeAndNotInOverview(
                 mControllers.taskbarActivityContext.getDisplayId())
