@@ -246,6 +246,9 @@ open class PopupContainer<T : ActivityContext>(
         if (shouldAddArrow()) {
             addArrow()
         }
+        // The compose menu skips ArrowPopup.show, which is where the menu is raised above the
+        // desktop's All Apps panel.
+        liftAboveSiblings()
         animateOpen()
     }
 

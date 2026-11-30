@@ -334,7 +334,7 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
      * order they were added in, so the desktop's All Apps panel, raised for its shadow, drew over the
      * menu of an app inside it.
      */
-    private void liftAboveSiblings() {
+    protected void liftAboveSiblings() {
         ViewGroup container = getPopupContainer();
         float siblingsZ = 0;
         for (int i = 0; i < container.getChildCount(); i++) {
