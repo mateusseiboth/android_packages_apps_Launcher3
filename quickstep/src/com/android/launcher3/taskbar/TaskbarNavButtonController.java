@@ -290,6 +290,10 @@ public class TaskbarNavButtonController implements TaskbarControllers.LoggableTa
      */
     public void onRecentsButtonLayoutChanged(Rect bounds) {
         mSystemUiProxy.notifyRecentsButtonPositionChanged(bounds);
+        // Destroyed while a bubble update was on its way (the taskbar is recreated on sign-in).
+        if (mControllers == null) {
+            return;
+        }
         if (cueBarAceMigration() && mControllers.cueBarController != null) {
             mControllers.cueBarController.onRecentsButtonLayoutChanged(bounds);
         }
