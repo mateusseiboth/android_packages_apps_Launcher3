@@ -82,6 +82,10 @@ object WorkspaceLongPressOptions {
                     .enqueueModelUpdateTask(ArrangeDesktopTask())
             }
         )
+        // Widgets on the PC's desktop too: the desktop menu replaced the home menu, and lost them (#81).
+        if (BuildConfig.WIDGETS_ENABLED && Utilities.isWorkspaceEditAllowed(ctx)) {
+            add(widgetsOption)
+        }
         add(
             PopupData(
                 R.drawable.ic_palette,
@@ -103,6 +107,16 @@ object WorkspaceLongPressOptions {
             LAUNCHER_CREATE_NEW_FOLDER_BUTTON_TAP_OR_LONGPRESS,
         ) { ac, _, _ ->
             createNewFolder(ac)
+        }
+
+    private val widgetsOption =
+        PopupData(
+            R.drawable.ic_widget,
+            R.string.widget_button_text,
+            SYSTEM_SHORTCUT,
+            LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS,
+        ) { ac, _, _ ->
+            openWidgetPicker(ac.asContext())
         }
 
     private val settingsOption =
@@ -133,16 +147,7 @@ object WorkspaceLongPressOptions {
             }
         )
         if (BuildConfig.WIDGETS_ENABLED && Utilities.isWorkspaceEditAllowed(ctx)) {
-            add(
-                PopupData(
-                    R.drawable.ic_widget,
-                    R.string.widget_button_text,
-                    SYSTEM_SHORTCUT,
-                    LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS,
-                ) { ac, _, _ ->
-                    openWidgetPicker(ac.asContext())
-                }
-            )
+            add(widgetsOption)
         }
         if (FeatureFlags.MULTI_SELECT_EDIT_MODE.get()) {
             add(

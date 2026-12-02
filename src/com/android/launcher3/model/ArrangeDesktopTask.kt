@@ -19,6 +19,8 @@ package com.android.launcher3.model
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherModel.ModelUpdateTask
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FILE_SYSTEM_FILE
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FILE_SYSTEM_FOLDER
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FOLDER
@@ -38,7 +40,11 @@ class ArrangeDesktopTask : ModelUpdateTask {
         val collator = Collator.getInstance()
         synchronized(dataModel) {
             val desktopItems = dataModel.itemsIdMap.filter { it.container == CONTAINER_DESKTOP }
-            val (icons, fixed) = desktopItems.partition { it.spanX == 1 && it.spanY == 1 }
+            // A widget stays where it is, also a 1x1 one: only icons are arranged.
+            val (icons, fixed) =
+                desktopItems.partition {
+                    it.spanX == 1 && it.spanY == 1 && it.itemType !in WIDGET_TYPES
+                }
             if (icons.isEmpty()) return
             val sorted =
                 icons.sortedWith(
@@ -84,6 +90,8 @@ class ArrangeDesktopTask : ModelUpdateTask {
     }
 
     private companion object {
+        private val WIDGET_TYPES = setOf(ITEM_TYPE_APPWIDGET, ITEM_TYPE_CUSTOM_APPWIDGET)
+
         /** Order of the kinds of icons; anything else (apps, shortcuts) comes last. */
         val KIND_ORDER =
             mapOf(
