@@ -183,6 +183,19 @@ class TaskbarRecentAppsController(
         return TaskState(RunningAppState.NOT_RUNNING)
     }
 
+    /** Returns the ids of the open tasks (windows) of the app represented by [itemInfo]. */
+    fun getTaskIdsOfItem(itemInfo: ItemInfo?): List<Int> {
+        val packageName = itemInfo?.getTargetPackage() ?: return emptyList()
+        return taskbarRunningTasks
+            .flatMap { it.tasks }
+            .filter {
+                it.key.packageName == packageName && it.key.userId == itemInfo.user.identifier
+            }
+            .map { it.key.id }
+            .filter { getRunningAppState(it) != RunningAppState.NOT_RUNNING }
+            .distinct()
+    }
+
     /** Get the [RunningAppState] for the given task. */
     fun getRunningAppState(taskId: Int): RunningAppState {
         return when (taskId) {

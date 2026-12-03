@@ -473,6 +473,10 @@
     <dimen name="taskbar_tooltip_vertical_padding">8dp</dimen>
     <dimen name="taskbar_tooltip_horizontal_padding">16dp</dimen>
     <dimen name="taskbar_tooltip_y_offset">4dp</dimen>
+    <dimen name="taskbar_hover_preview_width">176dp</dimen>
+    <dimen name="taskbar_hover_preview_max_height">120dp</dimen>
+    <dimen name="taskbar_hover_preview_spacing">8dp</dimen>
+    <dimen name="taskbar_hover_preview_corner_radius">8dp</dimen>
     <dimen name="persistent_taskbar_icon_size">44dp</dimen>
     <dimen name="transient_taskbar_icon_size">57dp</dimen>
 
