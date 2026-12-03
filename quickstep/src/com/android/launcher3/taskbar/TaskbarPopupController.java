@@ -164,6 +164,7 @@ public class TaskbarPopupController implements TaskbarControllers.LoggableTaskba
         if (!mControllers.taskbarStashController.isInOverview()
                 && mControllers.taskbarDesktopModeController.shouldShowDesktopTasksInTaskbar(
                         mContext.getDisplayId())) {
+            shortcuts.add(createMinimizeAppTaskbarShortcutFactory());
             shortcuts.add(createCloseAppTaskbarShortcutFactory());
         }
         return shortcuts.stream();
@@ -527,6 +528,24 @@ public class TaskbarPopupController implements TaskbarControllers.LoggableTaskba
                 return null;
             }
             return new CloseAppTaskbarShortcut<>(context, itemInfo, originalView, mControllers);
+        };
+    }
+
+    /**
+     * Creates a factory function representing a "Minimize" menu item for an app whose window is
+     * open (not already minimized).
+     */
+    @VisibleForTesting
+    SystemShortcut.Factory<BaseTaskbarContext> createMinimizeAppTaskbarShortcutFactory() {
+        return (context, itemInfo, originalView) -> {
+            TaskbarRecentAppsController.TaskState state =
+                    mControllers.taskbarRecentAppsController.getTaskbarItemState(itemInfo);
+            if (state.getRunningAppState() != BubbleTextView.RunningAppState.RUNNING
+                    || state.getTaskId() == null) {
+                return null;
+            }
+            return new MinimizeAppTaskbarShortcut<>(context, itemInfo, originalView,
+                    state.getTaskId());
         };
     }
 

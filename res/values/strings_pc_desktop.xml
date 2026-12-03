@@ -35,4 +35,6 @@
     <string name="desktop_paste_failed">Some items could not be pasted. Try again.</string>
     <!-- Message when no app opens a file on the desktop. [CHAR LIMIT=80] -->
     <string name="desktop_files_no_app">No app opens this file.</string>
+    <!-- Menu item of a running app on the taskbar: minimizes its window. [CHAR LIMIT=20] -->
+    <string name="minimize_app_taskbar">Minimize</string>
 </resources>

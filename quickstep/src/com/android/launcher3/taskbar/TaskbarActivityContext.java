@@ -59,6 +59,7 @@ import static java.lang.invoke.MethodHandles.Lookup.PROTECTED;
 
 import android.animation.AnimatorSet;
 import android.animation.ValueAnimator;
+import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.app.PendingIntent;
 import android.app.StatusBarManager;
@@ -218,6 +219,7 @@ import com.android.wm.shell.shared.desktopmode.DesktopTaskToFrontReason;
 import lineageos.providers.LineageSettings;
 
 import java.io.PrintWriter;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -1920,10 +1922,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                                 AppLaunchType.UNMINIMIZE, Cuj.CUJ_DESKTOP_MODE_APP_LAUNCH_FROM_ICON)
                         : null;
 
-                Runnable launchTask = () ->
-                        SystemUiProxy.INSTANCE.get(this).showDesktopApp(
-                                info.getTaskId(), remoteTransition,
-                                DesktopTaskToFrontReason.TASKBAR_TAP);
+                Runnable launchTask = () -> showOrMinimizeDesktopApp(
+                        info.getTaskId(), remoteTransition, DesktopTaskToFrontReason.TASKBAR_TAP);
                 runAfterReturningToDesktopIfInOverview(recents, launchTask, UI_HELPER_EXECUTOR);
             }
             mControllers.taskbarStashController.updateAndAnimateTransientTaskbar(
@@ -2078,7 +2078,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
             if (onDesktop) {
                 boolean useRemoteTransition = canUnminimizeDesktopTask(singleTask.getTask().key.id);
                 return Pair.create(UI_HELPER_EXECUTOR,
-                        () -> SystemUiProxy.INSTANCE.get(this).showDesktopApp(
+                        () -> showOrMinimizeDesktopApp(
                                 singleTask.getTask().key.id,
                                 useRemoteTransition ? remoteTransition : null,
                                 toFrontReason));
@@ -2099,6 +2099,25 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         return Pair.create(getTaskbarUiThread(),
                 () -> mControllers.uiController.launchSplitTasks(
                         (SplitTask) task, remoteTransition));
+    }
+
+    /**
+     * Brings the desktop task to the front, or minimizes it when its window is already focused
+     * (a second tap on the icon of the focused app). Blocking: run off the main thread.
+     */
+    private void showOrMinimizeDesktopApp(int taskId, @Nullable RemoteTransition transition,
+            DesktopTaskToFrontReason toFrontReason) {
+        if (Flags.enableTaskbarIconDesktopClicks() && isDesktopTaskFocused(taskId)) {
+            SystemUiProxy.INSTANCE.get(this).minimizeDesktopApp(taskId);
+            return;
+        }
+        SystemUiProxy.INSTANCE.get(this).showDesktopApp(taskId, transition, toFrontReason);
+    }
+
+    private boolean isDesktopTaskFocused(int taskId) {
+        ActivityManager.RunningTaskInfo[] tasks = mActivityManagerWrapper.getRunningTasks(true);
+        return tasks != null && Arrays.stream(tasks)
+                .anyMatch(task -> task.taskId == taskId && task.isFocused);
     }
 
     /** Returns whether the given task is minimized and can be unminimized. */
@@ -2339,9 +2358,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                     ? createDesktopAppLaunchRemoteTransition(
                             AppLaunchType.UNMINIMIZE, Cuj.CUJ_DESKTOP_MODE_APP_LAUNCH_FROM_ICON)
                     : null;
-            UI_HELPER_EXECUTOR.execute(() ->
-                    SystemUiProxy.INSTANCE.get(this).showDesktopApp(taskState.getTaskId(),
-                            remoteTransition, DesktopTaskToFrontReason.TASKBAR_TAP));
+            UI_HELPER_EXECUTOR.execute(() -> showOrMinimizeDesktopApp(taskState.getTaskId(),
+                    remoteTransition, DesktopTaskToFrontReason.TASKBAR_TAP));
             return;
         }
         // There is no task associated with this launch - launch a new task through an intent
