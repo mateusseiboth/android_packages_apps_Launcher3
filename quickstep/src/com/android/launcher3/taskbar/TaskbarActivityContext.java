@@ -256,6 +256,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     public static final int TASKBAR_WINDOW_ICON_TASKBAR_OVERFLOW = 1 << 4;
     public static final int TASKBAR_WINDOW_TASKBAR_PINNING = 1 << 5;
     public static final int TASKBAR_WINDOW_ICONS_TRANSITION = 1 << 6;
+    // The hover preview of a running app's windows: taller than the taskbar window, which clipped it.
+    public static final int TASKBAR_WINDOW_HOVER_PREVIEW = 1 << 7;
 
     private static final String WINDOW_TITLE = "Taskbar";
 
@@ -1620,6 +1622,14 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     public boolean isTaskbarWindowFullscreen() {
         return mTaskbarFullscreenFlags != 0;
+    }
+
+    /**
+     * Whether the window is fullscreen only to show the hover preview, which takes the pointer only
+     * where it is drawn: the rest of the screen stays with the apps.
+     */
+    public boolean isTaskbarWindowFullscreenOnlyForHoverPreview() {
+        return mTaskbarFullscreenFlags == TASKBAR_WINDOW_HOVER_PREVIEW;
     }
 
     /**

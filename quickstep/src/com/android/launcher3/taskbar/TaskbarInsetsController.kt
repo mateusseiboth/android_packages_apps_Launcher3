@@ -431,6 +431,12 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
                 debugTouchableRegion.lastSetTouchableBounds.set(defaultTouchableRegion.bounds)
                 debugTouchableRegion.lastSetTouchableReason = SYSTEM_DRAG_TO_TASKBAR_IN_PROGRESS
             }
+        } else if (context.isTaskbarWindowFullscreenOnlyForHoverPreview) {
+            // Fullscreen only to fit the hover preview: the taskbar and the preview (added below)
+            // take the pointer, the apps keep the rest of the screen.
+            touchableInsets = TOUCHABLE_INSETS_REGION
+            insetsInfo.touchableRegion.set(defaultTouchableRegion)
+            debugTouchableRegion.lastSetTouchableReason = DEFAULT_TOUCH_REGION
         } else if (context.isTaskbarWindowFullscreen) {
             // Intercept entire fullscreen window.
             touchableInsets = TOUCHABLE_INSETS_FRAME

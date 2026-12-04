@@ -22,6 +22,7 @@ import static android.view.View.ALPHA;
 
 import static com.android.launcher3.AbstractFloatingView.TYPE_ACTION_POPUP;
 import static com.android.launcher3.AbstractFloatingView.TYPE_FOLDER;
+import static com.android.launcher3.taskbar.TaskbarActivityContext.TASKBAR_WINDOW_HOVER_PREVIEW;
 import static com.android.launcher3.taskbar.TaskbarAutohideSuspendController.FLAG_AUTOHIDE_SUSPEND_HOVERING_ICONS;
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 
@@ -130,6 +131,14 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
                     mHoverPreviewView.setPivotY(bottom);
                     mHoverPreviewView.setY(mContainer.getTop() - mYOffset - (bottom - top));
                 });
+        // The taskbar window grows to fullscreen when the preview opens, which moves the taskbar
+        // down in it: the preview follows.
+        mContainer.addOnLayoutChangeListener(
+                (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                    if (mHoverPreviewView.isOpen() && top != oldTop) {
+                        mHoverPreviewView.setY(top - mYOffset - mHoverPreviewView.getHeight());
+                    }
+                });
     }
 
     @Override
@@ -180,6 +189,7 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
         cancelPreviewClose();
         mHoverPreviewView.close(/* animate= */ false);
         mActivity.getControllers().taskbarInsetsController.setHoverPreviewView(null);
+        mActivity.setTaskbarWindowFullscreen(false, TASKBAR_WINDOW_HOVER_PREVIEW);
         mActivity.setAutohideSuspendFlag(FLAG_AUTOHIDE_SUSPEND_HOVERING_ICONS, false);
         if (sPreviewOwner == this) {
             sPreviewOwner = null;
@@ -279,6 +289,8 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
         mHoverToolTipView.close(/* animate= */ false);
         Rect iconViewBounds = Utilities.getViewBounds(mHoverView);
         mActivity.getControllers().taskbarInsetsController.setHoverPreviewView(mHoverPreviewView);
+        // The preview is taller than the taskbar window, which clipped it to a thin strip.
+        mActivity.setTaskbarWindowFullscreen(true, TASKBAR_WINDOW_HOVER_PREVIEW);
         ((HoverPreviewView) mHoverPreviewView).showAbove(iconViewBounds.centerX(),
                 mContainer.getTop() - mYOffset);
     }
