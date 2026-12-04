@@ -17,6 +17,7 @@ package com.android.launcher3.taskbar;
 
 import static android.view.MotionEvent.ACTION_HOVER_ENTER;
 import static android.view.MotionEvent.ACTION_HOVER_EXIT;
+import static android.view.MotionEvent.ACTION_HOVER_MOVE;
 import static android.view.View.ALPHA;
 
 import static com.android.launcher3.AbstractFloatingView.TYPE_ACTION_POPUP;
@@ -26,17 +27,22 @@ import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
+import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Outline;
 import android.graphics.Rect;
 import android.text.TextUtils;
 import android.view.ContextThemeWrapper;
+import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.BubbleTextView;
@@ -45,9 +51,12 @@ import com.android.launcher3.Utilities;
 import com.android.launcher3.apppairs.AppPairIcon;
 import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.quickstep.SystemUiProxy;
+import com.android.systemui.shared.recents.model.Task;
 import com.android.launcher3.views.ArrowTipView;
 import com.android.systemui.shared.recents.model.ThumbnailData;
 import com.android.systemui.shared.system.ActivityManagerWrapper;
+import com.android.wm.shell.shared.desktopmode.DesktopTaskToFrontReason;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,12 +68,20 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
     // Short duration to reveal tooltip, as it is positioned in the x/y via a post() call in
     // parallel with the open animation. An instant animation could show in the wrong location.
     private static final int HOVER_TOOL_TIP_REVEAL_DURATION = 15;
+    // How long the pointer may stay outside both the icon and the preview before it closes.
+    private static final int HOVER_PREVIEW_CLOSE_DELAY_MS = 300;
+    // The thumbnails never shrink below this fraction of their preferred size.
+    private static final float HOVER_PREVIEW_MIN_SCALE = 0.5f;
+
+    // The controller whose preview is open, so moving to another icon replaces it.
+    private static TaskbarHoverToolTipController sPreviewOwner;
 
     private final TaskbarActivityContext mActivity;
     private final ViewGroup mContainer;
     private final View mHoverView;
     private final ArrowTipView mHoverToolTipView;
     private final ArrowTipView mHoverPreviewView;
+    private final Runnable mClosePreviewRunnable = this::closeHoverPreview;
     private final int mYOffset;
     // Bumped on every hover enter and exit, so a late thumbnail load can tell it is stale.
     private int mHoverGeneration;
@@ -101,8 +118,8 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
                     mHoverToolTipView.setY(mContainer.getTop() - mYOffset - (bottom - top));
                 });
 
-        mHoverPreviewView = new ArrowTipView(arrowContextWrapper, /* isPointingUp = */ false,
-                R.layout.taskbar_hover_preview);
+        mHoverPreviewView = new HoverPreviewView(arrowContextWrapper);
+        mHoverPreviewView.setOnHoverListener(this::onPreviewHover);
         mHoverPreviewView.setAlpha(0);
         AnimatorSet previewOpenAnimator = new AnimatorSet();
         previewOpenAnimator.play(ObjectAnimator.ofFloat(mHoverPreviewView, ALPHA, 0f, 1f));
@@ -117,19 +134,56 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
 
     @Override
     public boolean onHover(View v, MotionEvent event) {
-        // If hover leaves a taskbar icon animate the tooltip closed.
+        // If hover leaves a taskbar icon animate the tooltip closed. The preview stays until the
+        // pointer has left both the icon and the preview.
         if (event.getAction() == ACTION_HOVER_EXIT) {
             mHoverGeneration++;
             mHoverToolTipView.close(/* animate= */ false);
-            mHoverPreviewView.close(/* animate= */ false);
+            if (mHoverPreviewView.isOpen()) {
+                schedulePreviewClose();
+                return false;
+            }
             mActivity.setAutohideSuspendFlag(FLAG_AUTOHIDE_SUSPEND_HOVERING_ICONS, false);
         } else if (event.getAction() == ACTION_HOVER_ENTER) {
             mHoverGeneration++;
+            mActivity.setAutohideSuspendFlag(FLAG_AUTOHIDE_SUSPEND_HOVERING_ICONS, true);
+            cancelPreviewClose();
+            if (mHoverPreviewView.isOpen()) {
+                return false;
+            }
             maybeRevealHoverToolTip();
             maybeRevealHoverPreview();
-            mActivity.setAutohideSuspendFlag(FLAG_AUTOHIDE_SUSPEND_HOVERING_ICONS, true);
         }
         return false;
+    }
+
+    private boolean onPreviewHover(View v, MotionEvent event) {
+        int action = event.getAction();
+        if (action == ACTION_HOVER_ENTER || action == ACTION_HOVER_MOVE) {
+            cancelPreviewClose();
+        } else if (action == ACTION_HOVER_EXIT) {
+            schedulePreviewClose();
+        }
+        return false;
+    }
+
+    private void schedulePreviewClose() {
+        mContainer.removeCallbacks(mClosePreviewRunnable);
+        mContainer.postDelayed(mClosePreviewRunnable, HOVER_PREVIEW_CLOSE_DELAY_MS);
+    }
+
+    private void cancelPreviewClose() {
+        mContainer.removeCallbacks(mClosePreviewRunnable);
+    }
+
+    private void closeHoverPreview() {
+        cancelPreviewClose();
+        mHoverPreviewView.close(/* animate= */ false);
+        mActivity.getControllers().taskbarInsetsController.setHoverPreviewView(null);
+        mActivity.setAutohideSuspendFlag(FLAG_AUTOHIDE_SUSPEND_HOVERING_ICONS, false);
+        if (sPreviewOwner == this) {
+            sPreviewOwner = null;
+        }
     }
 
     private void maybeRevealHoverToolTip() {
@@ -169,83 +223,177 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
                 || !(btv.getTag() instanceof ItemInfo item)) {
             return;
         }
-        final List<Integer> taskIds = mActivity.getControllers().taskbarRecentAppsController
-                .getTaskIdsOfItem(item);
-        if (taskIds.isEmpty()) {
+        final List<Task> tasks = mActivity.getControllers().taskbarRecentAppsController
+                .getTasksOfItem(item);
+        if (tasks.isEmpty()) {
             return;
         }
         final int generation = mHoverGeneration;
         UI_HELPER_EXECUTOR.execute(() -> {
-            List<Bitmap> thumbnails = loadThumbnails(taskIds);
+            List<PreviewItem> items = loadPreviewItems(tasks, btv.getText().toString());
             mHoverView.post(() -> {
-                if (generation == mHoverGeneration && !thumbnails.isEmpty()) {
-                    showHoverPreview(btv.getText().toString(), thumbnails);
+                if (generation == mHoverGeneration && !items.isEmpty()) {
+                    showHoverPreview(items);
                 }
             });
         });
     }
 
-    private List<Bitmap> loadThumbnails(List<Integer> taskIds) {
+    private List<PreviewItem> loadPreviewItems(List<Task> tasks, String appLabel) {
         ActivityManagerWrapper am = ActivityManagerWrapper.getInstance();
-        List<Bitmap> thumbnails = new ArrayList<>();
-        for (int taskId : taskIds) {
+        List<PreviewItem> items = new ArrayList<>();
+        for (Task task : tasks) {
             // A fresh snapshot of a visible window; the cached one when it cannot be taken
             // (a minimized window).
-            ThumbnailData data = am.takeTaskThumbnail(taskId, /* lowResolution= */ true);
+            ThumbnailData data = am.takeTaskThumbnail(task.key.id, /* lowResolution= */ false);
             if (data.getThumbnail() == null) {
-                data = am.getTaskThumbnail(taskId, /* isLowResolution= */ true);
+                data = am.getTaskThumbnail(task.key.id, /* isLowResolution= */ false);
+            }
+            if (data.getThumbnail() == null) {
+                data = am.getTaskThumbnail(task.key.id, /* isLowResolution= */ true);
             }
             if (data.getThumbnail() != null) {
-                thumbnails.add(data.getThumbnail());
+                items.add(new PreviewItem(task.key.id, getWindowTitle(task, appLabel),
+                        data.getThumbnail()));
             }
         }
-        return thumbnails;
+        return items;
     }
 
-    private void showHoverPreview(String title, List<Bitmap> thumbnails) {
+    private String getWindowTitle(Task task, String appLabel) {
+        if (!TextUtils.isEmpty(task.titleDescription)) {
+            return task.titleDescription;
+        }
+        return TextUtils.isEmpty(task.title) ? appLabel : task.title;
+    }
+
+    private void showHoverPreview(List<PreviewItem> items) {
         if (AbstractFloatingView.hasOpenView(mActivity, TYPE_FOLDER | TYPE_ACTION_POPUP)) {
             return;
         }
-        LinearLayout previews = mHoverPreviewView.findViewById(R.id.previews);
-        previews.removeAllViews();
-        for (int i = 0; i < thumbnails.size(); i++) {
-            previews.addView(createPreviewImage(thumbnails.get(i), i < thumbnails.size() - 1));
+        if (sPreviewOwner != null && sPreviewOwner != this) {
+            sPreviewOwner.closeHoverPreview();
         }
+        sPreviewOwner = this;
+        fillPreviews(items);
         mHoverToolTipView.close(/* animate= */ false);
         Rect iconViewBounds = Utilities.getViewBounds(mHoverView);
-        mHoverPreviewView.showAtLocation(title, iconViewBounds.centerX(),
-                mContainer.getTop() - mYOffset, /* shouldAutoClose= */ false);
+        mActivity.getControllers().taskbarInsetsController.setHoverPreviewView(mHoverPreviewView);
+        ((HoverPreviewView) mHoverPreviewView).showAbove(iconViewBounds.centerX(),
+                mContainer.getTop() - mYOffset);
     }
 
-    private ImageView createPreviewImage(Bitmap thumbnail, boolean hasNext) {
-        int width = mActivity.getResources().getDimensionPixelSize(
-                R.dimen.taskbar_hover_preview_width);
-        int maxHeight = mActivity.getResources().getDimensionPixelSize(
-                R.dimen.taskbar_hover_preview_max_height);
-        int spacing = mActivity.getResources().getDimensionPixelSize(
-                R.dimen.taskbar_hover_preview_spacing);
+    private void fillPreviews(List<PreviewItem> items) {
+        Resources res = mActivity.getResources();
+        int width = res.getDimensionPixelSize(R.dimen.taskbar_hover_preview_width);
+        int maxHeight = res.getDimensionPixelSize(R.dimen.taskbar_hover_preview_max_height);
+        int minCellWidth = res.getDimensionPixelSize(R.dimen.taskbar_hover_preview_min_cell_width);
+        int spacing = res.getDimensionPixelSize(R.dimen.taskbar_hover_preview_spacing);
+        int cardPadding = res.getDimensionPixelSize(R.dimen.taskbar_hover_preview_padding);
+
+        // Each window keeps the aspect ratio of its snapshot: scale to fit the preferred box.
+        int[][] sizes = new int[items.size()][2];
+        int totalWidth = 0;
+        for (int i = 0; i < items.size(); i++) {
+            Bitmap bitmap = items.get(i).thumbnail;
+            float scale = Math.min((float) width / bitmap.getWidth(),
+                    (float) maxHeight / bitmap.getHeight());
+            sizes[i][0] = Math.max(1, Math.round(bitmap.getWidth() * scale));
+            sizes[i][1] = Math.max(1, Math.round(bitmap.getHeight() * scale));
+            totalWidth += Math.max(sizes[i][0], Math.min(width, minCellWidth)) + 2 * spacing;
+        }
+
+        // Shrink all windows evenly when they do not fit the screen.
+        int available = mActivity.getDragLayer().getWidth() - 2 * cardPadding
+                - 2 * res.getDimensionPixelSize(R.dimen.widget_picker_education_tip_min_margin);
+        float shrink = totalWidth <= available ? 1f
+                : Math.max(HOVER_PREVIEW_MIN_SCALE, (float) available / totalWidth);
+
+        LinearLayout previews = mHoverPreviewView.findViewById(R.id.previews);
+        previews.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(mHoverPreviewView.getContext());
+        for (int i = 0; i < items.size(); i++) {
+            int w = Math.round(sizes[i][0] * shrink);
+            int h = Math.round(sizes[i][1] * shrink);
+            int cellWidth = Math.max(w, Math.round(Math.min(width, minCellWidth) * shrink));
+            previews.addView(createPreviewItem(inflater, previews, items.get(i), w, h,
+                    cellWidth));
+        }
+    }
+
+    private View createPreviewItem(LayoutInflater inflater, ViewGroup parent, PreviewItem item,
+            int thumbnailWidth, int thumbnailHeight, int cellWidth) {
+        View view = inflater.inflate(R.layout.taskbar_hover_preview_item, parent, false);
+        ((TextView) view.findViewById(R.id.title)).setText(item.title);
+
         float radius = mActivity.getResources().getDimension(
                 R.dimen.taskbar_hover_preview_corner_radius);
-        // Fit the thumbnail in the box without distorting it.
-        float scale = Math.min((float) width / thumbnail.getWidth(),
-                (float) maxHeight / thumbnail.getHeight());
-        int w = Math.round(thumbnail.getWidth() * scale);
-        int h = Math.round(thumbnail.getHeight() * scale);
-
-        ImageView image = new ImageView(mActivity);
-        image.setImageBitmap(thumbnail);
-        image.setScaleType(ImageView.ScaleType.FIT_XY);
+        ImageView image = view.findViewById(R.id.thumbnail);
+        image.setImageBitmap(item.thumbnail);
         image.setOutlineProvider(new ViewOutlineProvider() {
             @Override
-            public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+            public void getOutline(View outlineView, Outline outline) {
+                outline.setRoundRect(0, 0, outlineView.getWidth(), outlineView.getHeight(),
+                        radius);
             }
         });
         image.setClipToOutline(true);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(w, h);
-        params.setMarginEnd(hasNext ? spacing : 0);
-        image.setLayoutParams(params);
-        return image;
+        LinearLayout.LayoutParams imageParams = new LinearLayout.LayoutParams(thumbnailWidth,
+                thumbnailHeight);
+        imageParams.gravity = Gravity.CENTER_HORIZONTAL;
+        image.setLayoutParams(imageParams);
+
+        int padding = view.getPaddingLeft() + view.getPaddingRight();
+        view.setLayoutParams(new LinearLayout.LayoutParams(cellWidth + padding,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        view.setOnHoverListener(this::onPreviewHover);
+        view.setOnClickListener(v -> onPreviewItemClicked(item.taskId));
+        return view;
+    }
+
+    private void onPreviewItemClicked(int taskId) {
+        closeHoverPreview();
+        // Blocking Shell call: off the main thread. Also restores the window if it is minimized.
+        UI_HELPER_EXECUTOR.execute(() -> SystemUiProxy.INSTANCE.get(mActivity).showDesktopApp(
+                taskId, /* transition= */ null, DesktopTaskToFrontReason.TASKBAR_TAP));
+    }
+
+    /** One window of the hovered app. */
+    private static final class PreviewItem {
+        final int taskId;
+        final String title;
+        final Bitmap thumbnail;
+
+        PreviewItem(int taskId, String title, Bitmap thumbnail) {
+            this.taskId = taskId;
+            this.title = title;
+            this.thumbnail = thumbnail;
+        }
+    }
+
+    /** The preview card: takes pointer input instead of closing on the first touch. */
+    private static final class HoverPreviewView extends ArrowTipView {
+        HoverPreviewView(Context context) {
+            super(context, /* isPointingUp= */ false, R.layout.taskbar_hover_preview);
+        }
+
+        @Override
+        public boolean onControllerInterceptTouchEvent(MotionEvent ev) {
+            // The windows in the card are clickable, so the touch must reach them.
+            return false;
+        }
+
+        void showAbove(int arrowXCoord, int yCoord) {
+            ViewGroup parent = mActivityContext.getDragLayer();
+            if (parent.indexOfChild(this) < 0) {
+                parent.addView(this);
+                requestLayout();
+            }
+            showAtLocation(arrowXCoord, yCoord, yCoord,
+                    getResources().getDimensionPixelSize(
+                            R.dimen.widget_picker_education_tip_min_margin),
+                    parent.getWidth(), parent.getHeight(), /* shouldAutoClose= */ false);
+        }
     }
 
     private String getToolTipText() {

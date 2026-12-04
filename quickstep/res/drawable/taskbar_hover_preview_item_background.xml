@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hover and pressed feedback of a window in the taskbar hover preview. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/materialColorOutlineVariant">
+    <item>
+        <selector>
+            <item android:state_hovered="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/materialColorSurfaceContainerHighest"/>
+                    <corners android:radius="@dimen/taskbar_hover_preview_corner_radius"/>
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@android:color/transparent"/>
+                    <corners android:radius="@dimen/taskbar_hover_preview_corner_radius"/>
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

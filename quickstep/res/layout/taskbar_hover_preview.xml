@@ -1,37 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hover preview of a running app on the taskbar: title and one thumbnail per window. -->
+<!-- Hover preview of a running app on the taskbar: one card per window, filled in code. -->
 <merge
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_height="wrap_content"
     android:layout_width="wrap_content">
 
     <LinearLayout
+        android:id="@+id/previews"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:orientation="vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/taskbar_hover_preview_padding"
         android:background="@drawable/arrow_toast_rounded_background"
-        android:elevation="@dimen/arrow_toast_elevation">
-
-        <TextView
-            android:id="@+id/text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:gravity="center"
-            android:maxLines="1"
-            android:textColor="?attr/arrowTipTextColor"
-            android:textSize="@dimen/arrow_toast_text_size"/>
-
-        <LinearLayout
-            android:id="@+id/previews"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:orientation="horizontal"
-            android:paddingBottom="@dimen/taskbar_hover_preview_spacing"
-            android:paddingHorizontal="@dimen/taskbar_hover_preview_spacing"/>
-    </LinearLayout>
+        android:elevation="@dimen/arrow_toast_elevation"/>
 
     <View
         android:id="@+id/arrow"

@@ -31,6 +31,7 @@ import android.view.InsetsSource.FLAG_ANIMATE_RESIZING
 import android.view.InsetsSource.FLAG_INSETS_ROUNDED_CORNER
 import android.view.InsetsSource.FLAG_SUPPRESS_SCRIM
 import android.view.Surface
+import android.view.View
 import android.view.ViewTreeObserver
 import android.view.ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_CONTENT
 import android.view.ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_FRAME
@@ -96,6 +97,9 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
             this::onTaskbarOrBubblebarWindowHeightOrInsetsChanged,
         )
     @VisibleForTesting val debugTouchableRegion = DebugTouchableRegion()
+
+    // The hover preview floats above the taskbar, outside its touchable region.
+    private var hoverPreviewView: View? = null
 
     // Initialized in init.
     private lateinit var controllers: TaskbarControllers
@@ -340,6 +344,11 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
         return Insets.of(leftInset, 0, rightInset, 0)
     }
 
+    /** Sets the hover preview to keep touchable while it is shown, or null once it is closed. */
+    fun setHoverPreviewView(view: View?) {
+        hoverPreviewView = view
+    }
+
     /**
      * Called to update the touchable insets.
      *
@@ -469,6 +478,18 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
             context.dragLayer,
             insetsInfo.touchableRegion,
         )
+
+        val previewView = hoverPreviewView
+        if (
+            previewView != null &&
+                previewView.isShown &&
+                touchableInsets == TOUCHABLE_INSETS_REGION
+        ) {
+            // Let the pointer reach the preview, to hover over it and pick a window.
+            val previewBounds = Rect()
+            previewView.getBoundsInWindow(previewBounds, /* clipToParent= */ false)
+            insetsInfo.touchableRegion.addBoundsToRegion(previewBounds)
+        }
 
         insetsInfo.setTouchableInsets(touchableInsets)
         debugTouchableRegion.lastSetTouchableInsets = touchableInsets
