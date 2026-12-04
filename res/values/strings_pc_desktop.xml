@@ -25,6 +25,8 @@
     <string name="desktop_files_cut_label">Cut</string>
     <!-- Menu item of a file on the desktop: opens the Files app at the desktop folder. [CHAR LIMIT=40] -->
     <string name="desktop_files_show_in_files_label">Show in Files</string>
+    <!-- Menu item of the Trash icon on the desktop: empties the trash, after a confirmation. [CHAR LIMIT=30] -->
+    <string name="desktop_empty_trash_label">Empty trash</string>
     <!-- Menu item of the empty desktop: brings the copied or cut files here. [CHAR LIMIT=30] -->
     <string name="desktop_paste_label">Paste</string>
     <!-- Menu item of the empty desktop: lines the icons up from the top, by name. [CHAR LIMIT=30] -->

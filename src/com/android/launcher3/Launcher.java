@@ -173,7 +173,9 @@ import com.android.launcher3.dragndrop.DragView;
 import com.android.launcher3.dragndrop.LauncherDragController;
 import com.android.launcher3.folder.Folder;
 import com.android.launcher3.folder.FolderIcon;
+import com.android.launcher3.homescreenfiles.AddTrashToDesktopTask;
 import com.android.launcher3.homescreenfiles.DesktopFileActions;
+import com.android.launcher3.homescreenfiles.DesktopTrashIcon;
 import com.android.launcher3.keyboard.ViewGroupFocusHelper;
 import com.android.launcher3.lineage.LineageUtils;
 import com.android.launcher3.logger.LauncherAtom;
@@ -2198,7 +2200,13 @@ public class Launcher extends StatefulActivity<LauncherState>
      * <p>
      * Implementation of the method from LauncherModel.Callbacks.
      */
-    public void finishBindingItems(IntSet pagesBoundFirst) {}
+    public void finishBindingItems(IntSet pagesBoundFirst) {
+        // The desktop of a PC starts with a Trash icon, once.
+        if (Utilities.isDesktopFormFactor(this)
+                && !LauncherPrefs.get(this).get(DesktopTrashIcon.PREF_TRASH_ADDED)) {
+            mModel.enqueueModelUpdateTask(new AddTrashToDesktopTask());
+        }
+    }
 
     private boolean canAnimatePageChange() {
         if (mDragController.isDragging()) {

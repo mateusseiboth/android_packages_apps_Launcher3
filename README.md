@@ -25,6 +25,11 @@ Desktop folder and the apps the user sends there, never apps by themselves.
 - **Drag and drop and clipboard**: files dragged from the Files app move in (copied from other volumes),
   other apps' files are copied in, desktop files drag out to other apps. Copy and Cut use Android's
   clipboard with the mode in the clip's extras, as PcFiles does, so files go both ways.
+- **Trash icon**: the desktop starts with a Trash icon, put there once (and again after a restore) when the
+  Files app (PcFiles) offers its "Trash" entry (`AddTrashToDesktopTask`, `DesktopTrashIcon`). It is an app
+  icon like any other (Remove from desktop takes it off, "Send to desktop" in All Apps brings it back): a click
+  opens a Files window on the Trash, and its menu has Empty trash, which opens the Trash in Files with the
+  usual confirmation. Dropping files on it is not supported yet; use Move to trash.
 - **Trash**: the freedesktop.org trash at the volume's root, the one PcFiles shows.
 - **Selection**: a box drawn with the mouse, Ctrl+click, Shift+click, Ctrl+A; Copy, Cut, Move to trash
   and Delete act on the whole selection. Keys: Ctrl+C, Ctrl+X, Ctrl+V, Delete, F2, Esc.

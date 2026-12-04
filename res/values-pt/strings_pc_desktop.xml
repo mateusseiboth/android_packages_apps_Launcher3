@@ -19,6 +19,7 @@
     <string name="desktop_files_open_with_label">Abrir com</string>
     <string name="desktop_files_cut_label">Recortar</string>
     <string name="desktop_files_show_in_files_label">Mostrar no Arquivos</string>
+    <string name="desktop_empty_trash_label">Esvaziar lixeira</string>
     <string name="desktop_paste_label">Colar</string>
     <string name="desktop_arrange_label">Organizar por nome</string>
     <string name="desktop_change_wallpaper_label">Alterar plano de fundo</string>

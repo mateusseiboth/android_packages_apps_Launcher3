@@ -38,6 +38,7 @@ import com.android.launcher3.SecondaryDropTarget;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
 import com.android.launcher3.allapps.PrivateProfileManager;
+import com.android.launcher3.homescreenfiles.DesktopTrashIcon;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.data.ItemInfo;
@@ -317,6 +318,26 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             dismissTaskMenuView();
             AbstractFloatingView.closeAllOpenViews(mTarget);
             SendToDesktop.send(view.getContext(), mItemInfo);
+        }
+    }
+
+    /** "Empty trash" in the menu of the desktop's Trash icon ({@link DesktopTrashIcon}). */
+    public static final Factory<ActivityContext> EMPTY_TRASH =
+            (activity, itemInfo, originalView) -> DesktopTrashIcon.isTrash(itemInfo)
+                    ? new EmptyTrash<>(activity, itemInfo, originalView) : null;
+
+    private static class EmptyTrash<T extends ActivityContext> extends SystemShortcut<T> {
+
+        EmptyTrash(T target, ItemInfo itemInfo, View originalView) {
+            super(R.drawable.ic_home_screen_files_context_menu_move_to_trash,
+                    R.string.desktop_empty_trash_label, target, itemInfo, originalView, false);
+        }
+
+        @Override
+        public void onClick(View view) {
+            dismissTaskMenuView();
+            AbstractFloatingView.closeAllOpenViews(mTarget);
+            DesktopTrashIcon.askToEmpty(mTarget, view, mItemInfo);
         }
     }
 
