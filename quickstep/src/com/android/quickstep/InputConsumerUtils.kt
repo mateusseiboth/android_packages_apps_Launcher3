@@ -42,6 +42,7 @@ import com.android.quickstep.inputconsumers.ResetGestureInputConsumer
 import com.android.quickstep.inputconsumers.ScreenPinnedInputConsumer
 import com.android.quickstep.inputconsumers.SysUiOverlayInputConsumer
 import com.android.quickstep.inputconsumers.TaskbarUnstashInputConsumer
+import com.android.quickstep.inputconsumers.TrackpadDesktopOverviewInputConsumer
 import com.android.quickstep.inputconsumers.TrackpadStatusBarInputConsumer
 import com.android.quickstep.util.ActiveGestureErrorDetector
 import com.android.quickstep.util.ActiveGestureLog
@@ -319,6 +320,33 @@ object InputConsumerUtils {
                         gestureState.displayId,
                         deviceState,
                         inputMonitorCompat,
+                    )
+            }
+
+            if (
+                gestureState.isThreeFingerTrackpadGesture &&
+                    canStartSystemGesture &&
+                    !previousGestureState.isRecentsAnimationRunning &&
+                    isDesktopShowingWithoutOverview(
+                        overviewComponentObserver,
+                        desktopVisibilityController,
+                        gestureState.displayId,
+                    )
+            ) {
+                reasonString =
+                    newCompoundString(reasonPrefix)
+                        .append(
+                            "%sTrackpad 3-finger gesture on the desktop, " +
+                                "using TrackpadDesktopOverviewInputConsumer",
+                            SUBSTRING_PREFIX,
+                        )
+                base =
+                    TrackpadDesktopOverviewInputConsumer(
+                        gestureState.displayId,
+                        base,
+                        inputMonitorCompat,
+                        overviewCommandHelper,
+                        deviceState.touchSlop,
                     )
             }
 
@@ -855,6 +883,20 @@ object InputConsumerUtils {
                 ActiveGestureErrorDetector.GestureEvent.FLAG_USING_OTHER_ACTIVITY_INPUT_CONSUMER
             )
         }
+    }
+
+    /**
+     * Whether the desktop is the active desk of [displayId] and Overview is not already showing.
+     * Used to open the desktop's exploded Overview instead of the tablet recents animation.
+     */
+    private fun isDesktopShowingWithoutOverview(
+        overviewComponentObserver: OverviewComponentObserver,
+        desktopVisibilityController: DesktopVisibilityController,
+        displayId: Int,
+    ): Boolean {
+        if (!desktopVisibilityController.isInDesktopMode(displayId)) return false
+        val container = overviewComponentObserver.getContainerInterface(displayId)?.createdContainer
+        return container?.isRecentsViewVisible != true
     }
 
     private fun ignoreThreeFingerTrackpadForNavHandleLongPress(

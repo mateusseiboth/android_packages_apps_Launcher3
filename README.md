@@ -39,6 +39,16 @@ Desktop folder and the apps the user sends there, never apps by themselves.
 Known limits: a drop cannot tell Ctrl or Shift (within the shared storage files move, from elsewhere
 they are copied), and only the icon under the pointer moves when a selection is dragged.
 
+## Three finger swipe up on the desktop
+
+With the desktop showing (an active desk on the display), a three finger swipe up on the touchpad
+opens Overview with the windows of the desk spread out, the same as the Overview key. Android's
+exploded desktop view does the layout; the gesture only sends the Overview command
+(`TrackpadDesktopOverviewInputConsumer`, chosen in `InputConsumerUtils`). Before, the swipe ran the
+tablet recents animation, which slides the whole desktop and a copy of the running app across the
+screen as a carousel. A three finger swipe up while Overview is already open, in tablet mode (no
+active desk) and the other directions (down for the notification shade) are unchanged.
+
 ## Linux apps
 
 The Linux apps of the containers (PcTerminal and PcWayland, `packages/apps/PcWayland`) show as apps of
