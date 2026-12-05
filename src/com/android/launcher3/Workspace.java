@@ -2032,8 +2032,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 }
                 // NOTE: Workspace supports dropping URIs and apps from the taskbar's app list.
                 // Dropped on the Trash icon, the URIs go to the trash instead.
-                final boolean isOverTrash = mAddToExistingFolderOnDrop
-                        && DesktopTrashIcon.isTrashView(mDragOverView);
+                final boolean isOverTrash = findTrashViewUnderDrop(dropTargetLayout, d) != null;
                 if (!isOverTrash && !(payload instanceof SystemDragItemInfo.ItemPayload)
                         && (!(payload instanceof SystemDragItemInfo.UriListPayload uriListPayload)
                         || !HomeScreenFilesProvider.INSTANCE
@@ -2232,6 +2231,25 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             return true;
         }
         return false;
+    }
+
+    /**
+     * The Trash icon the drop lands on, or null. Looked up by where the pointer is at the drop, not by
+     * the hover state: the hover mode is lost when the drag passed over other icons first (reorder
+     * mode), and a system drag from the Files app then fell through to a new desktop item.
+     */
+    private View findTrashViewUnderDrop(CellLayout layout, DragObject d) {
+        if (layout == null) return null;
+        final float[] center = d.getVisualCenter(null);
+        mapPointFromDropLayout(layout, center);
+        final int[] cell = new int[2];
+        findNearestArea((int) center[0], (int) center[1], 1, 1, layout, cell);
+        if (cell[0] < 0 || cell[1] < 0) return null;
+        final float distance = layout.getDistanceFromWorkspaceCellVisualCenter(
+                center[0], center[1], cell);
+        if (distance > layout.getFolderCreationRadius(cell)) return null;
+        final View view = layout.getChildAt(cell[0], cell[1]);
+        return DesktopTrashIcon.isTrashView(view) ? view : null;
     }
 
     /** Hands what was dropped on the desktop's Trash icon to {@link DesktopTrashIcon}. */
@@ -3181,6 +3199,15 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             // that the taskbar keeps its own.
             ItemInfo item = requireNonNull(payload.getItem());
             d.dragInfo = item instanceof WorkspaceItemInfo shortcut ? shortcut.clone() : item;
+        }
+
+        // Files dragged from the Files app onto the Trash icon are trashed, not added to the desktop.
+        if (systemDragUriListPayload.isPresent()) {
+            final View trashView = findTrashViewUnderDrop(cellLayout, d);
+            if (trashView != null && dropOnTrash(trashView, d, true)) {
+                mLauncher.getStateManager().goToState(NORMAL, SPRING_LOADED_EXIT_DELAY);
+                return;
+            }
         }
 
         ItemInfo info = d.dragInfo;
