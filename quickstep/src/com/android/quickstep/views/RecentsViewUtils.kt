@@ -809,7 +809,17 @@ constructor(
         } else {
             val runningTaskIds = groupedTaskInfo.taskInfoList.map { it.taskId }.toIntArray()
             val taskView = recentsView.getTaskViewByTaskIds(runningTaskIds)
-            if (taskView?.type == groupedTaskInfo.getTaskViewType()) taskView else null
+            // A running window of the desk is shown inside the Desktop card, never as a stub card
+            // of its own beside it.
+            (if (taskView?.type == groupedTaskInfo.getTaskViewType()) taskView else null)
+                ?: getDesktopTaskViewContaining(runningTaskIds)
+        }
+
+    private fun getDesktopTaskViewContaining(taskIds: IntArray): DesktopTaskView? =
+        taskIds.takeIf { it.isNotEmpty() }?.let { ids ->
+            taskViews.filterIsInstance<DesktopTaskView>().firstOrNull { desk ->
+                ids.all { id -> desk.taskIds.contains(id) }
+            }
         }
 
     private fun GroupedTaskInfo.getTaskViewType() =

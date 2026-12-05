@@ -19,6 +19,7 @@ package com.android.quickstep
 import android.app.ActivityManager.RunningTaskInfo
 import android.app.KeyguardManager
 import android.app.TaskInfo
+import android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM
 import android.companion.virtual.VirtualDeviceManager
 import android.content.Context
 import android.content.Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
@@ -351,7 +352,32 @@ constructor(
             }
         }
 
+        foldFreeformTasksIntoDesks(allTasks)
         return allTasks
+    }
+
+    /**
+     * Moves the freeform tasks that were listed on their own into the desk of their display. Shell
+     * builds its list while a task is still being added to or removed from the desk, and the stray
+     * task then shows as a standalone card beside the Desktop in Overview.
+     */
+    private fun foldFreeformTasksIntoDesks(allTasks: TaskLoadResult) {
+        val strays =
+            allTasks.filterIsInstance<SingleTask>().filter {
+                it.task.key.windowingMode == WINDOWING_MODE_FREEFORM
+            }
+        strays.forEach { stray ->
+            val deskIndex =
+                allTasks.indexOfFirst {
+                    it is DesktopTask &&
+                        it.displayId == stray.displayId &&
+                        !it.containsTask(stray.task.key.id)
+                }
+            if (deskIndex < 0) return@forEach
+            val desk = allTasks[deskIndex] as DesktopTask
+            allTasks[deskIndex] = DesktopTask(desk.deskId, desk.displayId, desk.tasks + stray.task)
+            allTasks.remove(stray)
+        }
     }
 
     private fun createTask(
