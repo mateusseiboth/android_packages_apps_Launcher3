@@ -106,7 +106,7 @@ object DesktopTrashIcon {
         if (uris.isEmpty()) return
         val clip = ClipData.newRawUri("", uris.first())
         uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
-        val intent = Intent(ACTION_TRASH).setComponent(TRASH_SERVICE).setClipData(clip)
+        val intent = Intent(ACTION_TRASH).setComponent(TRASH_SERVICE).apply { clipData = clip }
         runCatching { launcher.startService(intent) }
             .onFailure { Log.e(TAG, "Cannot ask the Files app to trash the dropped items", it) }
         // The Files app resolves the URIs by itself (it holds all files access), so the drop's grants end here.
