@@ -53,4 +53,12 @@
     <string name="all_apps_library_edit_done">Concluído</string>
     <string name="all_apps_library_edit_hint">Toque e segure um app e solte-o sobre outro para criar uma pasta</string>
     <string name="all_apps_library_folder_hint">Arraste um app para fora para tirá-lo da pasta</string>
+    <!-- Setting: the view the app drawer shows when it opens. [CHAR LIMIT=40] -->
+    <string name="drawer_default_view_title">Abrir a gaveta de apps em</string>
+    <string-array name="drawer_default_view_entries">
+        <item>A última usada</item>
+        <item>Categorias</item>
+        <item>Blocos</item>
+        <item>A–Z</item>
+    </string-array>
 </resources>

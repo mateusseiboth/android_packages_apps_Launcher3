@@ -53,4 +53,12 @@
     <string name="all_apps_library_edit_done">Fine</string>
     <string name="all_apps_library_edit_hint">Tieni premuta un\'app e lasciala su un\'altra per creare una cartella</string>
     <string name="all_apps_library_folder_hint">Trascina un\'app fuori per toglierla dalla cartella</string>
+    <!-- Setting: the view the app drawer shows when it opens. [CHAR LIMIT=40] -->
+    <string name="drawer_default_view_title">Apri il cassetto delle app in</string>
+    <string-array name="drawer_default_view_entries">
+        <item>L\'ultima usata</item>
+        <item>Categorie</item>
+        <item>Riquadri</item>
+        <item>A–Z</item>
+    </string-array>
 </resources>
