@@ -313,7 +313,9 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
                                     R.string.work_profile_edu_section), 0));
                     Log.d(TAG, "Adding FastScrollSection for work edu card.");
                 }
-                position = addAppsWithSections(mApps, position);
+                int library = PcAppLibrary.addApps(mActivityContext.asContext(), this, mApps,
+                        mNumAppsPerRowAllApps, mAdapterItems, mFastScrollerSections, position);
+                position = library >= 0 ? library : addAppsWithSections(mApps, position);
             }
             if (Flags.enablePrivateSpace()) {
                 position = addPrivateSpaceItems(position);
