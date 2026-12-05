@@ -29,7 +29,10 @@ Desktop folder and the apps the user sends there, never apps by themselves.
   Files app (PcFiles) offers its "Trash" entry (`AddTrashToDesktopTask`, `DesktopTrashIcon`). It is an app
   icon like any other (Remove from desktop takes it off, "Send to desktop" in All Apps brings it back): a click
   opens a Files window on the Trash, and its menu has Empty trash, which opens the Trash in Files with the
-  usual confirmation. Dropping files on it is not supported yet; use Move to trash.
+  usual confirmation. It is also a drop target, lit like a folder while a drag is over it: files dragged from the
+  Files app go to the Trash (the Files app's `TrashService`, asked with the dropped URIs, guarded by the signature
+  permission `org.lineageos.pcfiles.permission.TRASH_ITEMS`), desktop files are moved to the Trash with an Undo, and
+  an app icon of the desktop is taken off the desktop with an Undo (`DesktopTrashIcon.willAccept`/`drop`).
 - **Trash**: the freedesktop.org trash at the volume's root, the one PcFiles shows.
 - **Selection**: a box drawn with the mouse, Ctrl+click, Shift+click, Ctrl+A; Copy, Cut, Move to trash
   and Delete act on the whole selection. Keys: Ctrl+C, Ctrl+X, Ctrl+V, Delete, F2, Esc.

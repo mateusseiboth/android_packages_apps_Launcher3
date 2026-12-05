@@ -116,6 +116,7 @@ import com.android.launcher3.folder.Folder;
 import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.folder.PreviewBackground;
 import com.android.launcher3.graphics.DragPreviewProvider;
+import com.android.launcher3.homescreenfiles.DesktopTrashIcon;
 import com.android.launcher3.homescreenfiles.HomeScreenFile;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesProvider;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUpdate;
@@ -2030,7 +2031,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     return false;
                 }
                 // NOTE: Workspace supports dropping URIs and apps from the taskbar's app list.
-                if (!(payload instanceof SystemDragItemInfo.ItemPayload)
+                // Dropped on the Trash icon, the URIs go to the trash instead.
+                final boolean isOverTrash = mAddToExistingFolderOnDrop
+                        && DesktopTrashIcon.isTrashView(mDragOverView);
+                if (!isOverTrash && !(payload instanceof SystemDragItemInfo.ItemPayload)
                         && (!(payload instanceof SystemDragItemInfo.UriListPayload uriListPayload)
                         || !HomeScreenFilesProvider.INSTANCE
                                 .get(mLauncher)
@@ -2119,7 +2123,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             hasntMoved = dropOverView == mDragInfo.cell;
         }
 
-        if (dropOverView == null || hasntMoved || (considerTimeout && !mCreateUserFolderOnDrop)) {
+        if (dropOverView == null || hasntMoved || (considerTimeout && !mCreateUserFolderOnDrop)
+                || DesktopTrashIcon.isTrashView(dropOverView)) {
             return false;
         }
 
@@ -2151,6 +2156,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             if (fi.acceptDrop(dragInfo)) {
                 return true;
             }
+        }
+
+        if (DesktopTrashIcon.willAccept(dragInfo, dropOverView,
+                mDragInfo == null ? null : mDragInfo.cell)) {
+            return true;
         }
 
         if (enableFileSystemFoldersAsDropTargets()
@@ -2224,6 +2234,28 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         return false;
     }
 
+    /** Hands what was dropped on the desktop's Trash icon to {@link DesktopTrashIcon}. */
+    private boolean dropOnTrash(View trashView, DragObject d, boolean external) {
+        final View cell = mDragInfo == null ? null : mDragInfo.cell;
+        // A system drag is replaced by a file item while it lands; the original has the payload.
+        final ItemInfo info = external && d.originalDragInfo != null ? d.originalDragInfo : d.dragInfo;
+        if (!DesktopTrashIcon.willAccept(info, trashView, cell)) return false;
+
+        DesktopTrashIcon.drop(mLauncher, info, cell);
+        // An icon is taken off by the drop itself; a file leaves when the file system reports it.
+        if (cell != null && cell.getParent() != null && HomeScreenFilesUtilsKt.isFileSystemItem(info)) {
+            getParentCellLayoutForView(cell).removeView(cell);
+        }
+        if (d.dragView != null) {
+            mLauncher.getDragLayer().animateViewIntoPosition(
+                    d.dragView, /*pos=*/ new int[]{0, 0}, /*alpha=*/ 0.0f,
+                    /*scaleX=*/ 0.0f, /*scaleY=*/ 0.0f,
+                    DragLayer.ANIMATION_END_DISAPPEAR,
+                    /*onFinishRunnable=*/ null, /*duration=*/ 0);
+        }
+        return true;
+    }
+
     boolean addToExistingFolderIfNecessary(View newView, CellLayout target, int[] targetCell,
             float distance, DragObject d, boolean external) {
         if (distance > target.getFolderCreationRadius(targetCell)) return false;
@@ -2236,6 +2268,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     boolean addToExistingFolder(View dropOverView, DragObject d, boolean external) {
+        if (DesktopTrashIcon.isTrashView(dropOverView)) {
+            return dropOnTrash(dropOverView, d, external);
+        }
         if (dropOverView instanceof FolderIcon) {
             FolderIcon fi = (FolderIcon) dropOverView;
             if (fi.acceptDrop(d.dragInfo)) {
@@ -3027,7 +3062,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             if (mDragOverView instanceof FolderIcon) {
                 mDragOverFolderIcon = ((FolderIcon) mDragOverView);
                 mDragOverFolderIcon.onDragEnter(info);
-            } else if (enableFileSystemFoldersAsDropTargets()) {
+            } else if (enableFileSystemFoldersAsDropTargets()
+                    || DesktopTrashIcon.isTrashView(mDragOverView)) {
                 mFolderAddBg = new PreviewBackground(getContext());
                 mFolderAddBg.setup(
                         mLauncher, mLauncher, /*invalidateDelegate=*/ null,

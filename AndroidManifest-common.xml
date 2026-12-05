@@ -39,6 +39,8 @@
     <!-- Files and folders on the home screen (show_files_on_home_screen): a preinstalled app gets it
          at install, and the feature is on while Environment.isExternalStorageManager(). -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+<!-- Asks the Files app (PcFiles) to trash what is dropped on the desktop's Trash icon. -->
+<uses-permission android:name="org.lineageos.pcfiles.permission.TRASH_ITEMS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.READ_DEVICE_CONFIG" />
