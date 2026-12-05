@@ -68,7 +68,14 @@ public abstract class BaseAllAppsAdapter
     public static final int VIEW_TYPE_PRIVATE_SPACE_SYS_APPS_DIVIDER = 1 << 7;
     public static final int VIEW_TYPE_BOTTOM_VIEW_TO_SCROLL_TO = 1 << 8;
     public static final int VIEW_TYPE_PRIVATE_SPACE_APP_ICON = 1 << 9;
-    public static final int NEXT_ID = 10;
+    // The PC's App Library (PcAppLibrary, PcAppFolders). The rows also carry the divider bit and
+    // the folder the icon bit, so the grid lays them out like those: a whole row, one cell.
+    public static final int VIEW_TYPE_PC_LIBRARY_SWITCH = (1 << 10) | VIEW_TYPE_ALL_APPS_DIVIDER;
+    public static final int VIEW_TYPE_PC_LIBRARY_TITLE = (1 << 11) | VIEW_TYPE_ALL_APPS_DIVIDER;
+    public static final int VIEW_TYPE_PC_LIBRARY_TILES = (1 << 12) | VIEW_TYPE_ALL_APPS_DIVIDER;
+    public static final int VIEW_TYPE_PC_LIBRARY_HINT = (1 << 13) | VIEW_TYPE_ALL_APPS_DIVIDER;
+    public static final int VIEW_TYPE_PC_LIBRARY_FOLDER = (1 << 14) | VIEW_TYPE_ICON;
+    public static final int NEXT_ID = 15;
 
     // Common view type masks
     public static final int VIEW_TYPE_MASK_DIVIDER = VIEW_TYPE_ALL_APPS_DIVIDER;
