@@ -87,4 +87,12 @@
     <string name="all_apps_library_other_short">Other</string>
     <!-- Short form of all_apps_library_recent, in the fast scroller's bubble. [CHAR LIMIT=12] -->
     <string name="all_apps_library_recent_short">Recent</string>
+    <!-- Button at the end of the switch, in the alphabetical view of the app drawer: starts Edit mode, in which apps can be put in folders. [CHAR LIMIT=12] -->
+    <string name="all_apps_library_edit">Edit</string>
+    <!-- The same button in Edit mode: ends it. [CHAR LIMIT=12] -->
+    <string name="all_apps_library_edit_done">Done</string>
+    <!-- Line over the apps of the app drawer in Edit mode: how to make a folder. [CHAR LIMIT=80] -->
+    <string name="all_apps_library_edit_hint">Hold an app and drop it on another to make a folder</string>
+    <!-- Line in a folder opened in Edit mode: how to take an app out of it. [CHAR LIMIT=80] -->
+    <string name="all_apps_library_folder_hint">Drag an app out to take it out of the folder</string>
 </resources>

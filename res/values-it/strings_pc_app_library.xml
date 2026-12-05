@@ -49,4 +49,8 @@
     <string name="all_apps_library_accessibility_short">Accessibilità</string>
     <string name="all_apps_library_other_short">Altro</string>
     <string name="all_apps_library_recent_short">Recenti</string>
+    <string name="all_apps_library_edit">Modifica</string>
+    <string name="all_apps_library_edit_done">Fine</string>
+    <string name="all_apps_library_edit_hint">Tieni premuta un\'app e lasciala su un\'altra per creare una cartella</string>
+    <string name="all_apps_library_folder_hint">Trascina un\'app fuori per toglierla dalla cartella</string>
 </resources>

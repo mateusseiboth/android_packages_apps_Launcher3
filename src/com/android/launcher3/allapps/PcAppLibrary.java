@@ -33,6 +33,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.recyclerview.widget.RecyclerView;
@@ -56,10 +57,10 @@ import java.util.WeakHashMap;
  * added" first.
  *
  * A switch at the top picks the view: each category as a card of icons, the tiles, or the
- * alphabetical list.
+ * alphabetical grid, which can have folders (PcAppFolders).
  *
  * Called from AlphabeticalAppsList.updateAdapterItems (builds the list) and BaseAllAppsAdapter's
- * onCreateViewHolder and onBindViewHolder (switch, tiles and titles).
+ * onCreateViewHolder and onBindViewHolder (switch, tiles, titles and folders).
  */
 public final class PcAppLibrary {
     private static final String TAG = "PcAppLibrary";
@@ -220,13 +221,15 @@ public final class PcAppLibrary {
         }
     }
 
-    /** The switch between the views. */
+    /** The switch between the views, and the alphabetical grid's Edit button. */
     static final class Switch extends AdapterItem {
         final int mode;
+        final boolean editing;
 
-        Switch(int mode) {
+        Switch(int mode, boolean editing) {
             super(VIEW_TYPE_SWITCH);
             this.mode = mode;
+            this.editing = editing;
         }
 
         @Override
@@ -236,7 +239,8 @@ public final class PcAppLibrary {
 
         @Override
         public boolean isContentSame(AdapterItem other) {
-            return other instanceof Switch && ((Switch) other).mode == mode;
+            return other instanceof Switch && ((Switch) other).mode == mode
+                    && ((Switch) other).editing == editing;
         }
     }
 
@@ -316,20 +320,11 @@ public final class PcAppLibrary {
                 open = null;
             }
             if (open == null) {
-                items.add(new Switch(mode));
+                items.add(new Switch(mode, PcAppFolders.isEditing()));
                 position++;
             }
             if (open == null && mode == MODE_ALPHABETICAL) {
-                // As addAppsWithSections, but after the switch.
-                String section = null;
-                for (AppInfo app : apps) {
-                    items.add(AdapterItem.asApp(app));
-                    if (app.sectionName != null && !app.sectionName.equals(section)) {
-                        section = app.sectionName;
-                        sections.add(new FastScrollSectionInfo(section, position));
-                    }
-                    position++;
-                }
+                position = PcAppFolders.addApps(context, apps, items, sections, position);
             } else if (open != null || mode == MODE_CARDS) {
                 // One category opened, or every category as a card of icons.
                 for (int category = 0; category < COUNT; category++) {
@@ -378,7 +373,7 @@ public final class PcAppLibrary {
         }
     }
 
-    private static android.content.SharedPreferences prefs(Context context) {
+    static android.content.SharedPreferences prefs(Context context) {
         // Device-protected: the launcher runs before the user unlocks.
         return context.createDeviceProtectedStorageContext().getSharedPreferences("pc_app_library",
                 Context.MODE_PRIVATE);
@@ -403,8 +398,24 @@ public final class PcAppLibrary {
             Log.w(TAG, "setMode", e);
         }
         sOpen.clear();
-        for (AlphabeticalAppsList list : new ArrayList<>(sLists.keySet())) list.onAppsUpdated();
+        PcAppFolders.stopEditing();
+        refresh();
         scrollToTop(from);
+    }
+
+    /** Rebuilds every list, the taskbar's and the home screen's. */
+    static void refresh() {
+        for (AlphabeticalAppsList list : new ArrayList<>(sLists.keySet())) list.onAppsUpdated();
+    }
+
+    /** A name for a new folder of target and app: their category, the more telling one. */
+    static String folderName(Context context, AppInfo target, AppInfo app) {
+        int category = (int) describe(context, target)[0];
+        if (category == OTHER || category == UTILITIES) {
+            int other = (int) describe(context, app)[0];
+            if (other != OTHER) category = other;
+        }
+        return shortTitle(context, category);
     }
 
     private static void scrollToTop(View from) {
@@ -508,14 +519,21 @@ public final class PcAppLibrary {
         });
     }
 
-    private static int textColor(Context context) {
+    static int textColor(Context context) {
         TypedArray a = context.obtainStyledAttributes(new int[] {android.R.attr.textColorPrimary});
         int color = a.getColor(0, 0xffffffff);
         a.recycle();
         return color;
     }
 
-    private static int fillColor(Context context) {
+    private static int accentColor(Context context) {
+        TypedArray a = context.obtainStyledAttributes(new int[] {android.R.attr.colorAccent});
+        int color = a.getColor(0, textColor(context));
+        a.recycle();
+        return color;
+    }
+
+    static int fillColor(Context context) {
         int fill = 0x1fffffff;
         int attr = context.getResources()
                 .getIdentifier("groupHighlight", "attr", context.getPackageName());
@@ -527,14 +545,18 @@ public final class PcAppLibrary {
         return fill;
     }
 
-    /** The view of a title or of a row of tiles, or null for the adapter's own types. */
+    /** The view of a title, a row of tiles or a folder, or null for the adapter's own types. */
     static ViewHolder createHolder(BaseAllAppsAdapter adapter, ViewGroup parent,
             int viewType) {
         if (viewType == VIEW_TYPE_SWITCH) {
             SwitchView view = new SwitchView(parent.getContext());
             view.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
+            PcAppFolders.attach(adapter, parent);
             return new ViewHolder(view);
+        }
+        if (viewType == PcAppFolders.VIEW_TYPE_FOLDER || viewType == PcAppFolders.VIEW_TYPE_HINT) {
+            return PcAppFolders.createHolder(adapter, parent, viewType);
         }
         if (viewType == VIEW_TYPE_TILES) {
             TileRowView row = new TileRowView(parent.getContext(), adapter);
@@ -561,17 +583,20 @@ public final class PcAppLibrary {
         return new ViewHolder(title);
     }
 
-    /** Binds a title or a row of tiles: false for the adapter's own types. */
+    /** Binds a title, a row of tiles or a folder: false for the adapter's own types. */
     static boolean bindHolder(final BaseAllAppsAdapter adapter, ViewHolder holder,
             int position) {
         int type = holder.getItemViewType();
-        if (type != VIEW_TYPE_TITLE && type != VIEW_TYPE_TILES && type != VIEW_TYPE_SWITCH) {
+        if (type != VIEW_TYPE_TITLE && type != VIEW_TYPE_TILES && type != VIEW_TYPE_SWITCH
+                && type != PcAppFolders.VIEW_TYPE_FOLDER && type != PcAppFolders.VIEW_TYPE_HINT) {
             return false;
         }
         List<AdapterItem> items = adapter.mApps.getAdapterItems();
         AdapterItem item = position >= 0 && position < items.size() ? items.get(position) : null;
-        if (item instanceof Switch) {
-            ((SwitchView) holder.itemView).bind(((Switch) item).mode);
+        if (type == PcAppFolders.VIEW_TYPE_FOLDER) {
+            PcAppFolders.bind(holder, item);
+        } else if (item instanceof Switch) {
+            ((SwitchView) holder.itemView).bind(((Switch) item).mode, ((Switch) item).editing);
         } else if (item instanceof TileRow) {
             ((TileRowView) holder.itemView).bind((TileRow) item);
         } else if (item instanceof Title) {
@@ -593,15 +618,19 @@ public final class PcAppLibrary {
         return true;
     }
 
-    /** A segmented switch, as iOS draws one: Categories, Tiles, A–Z. */
-    static final class SwitchView extends LinearLayout {
+    /**
+     * A segmented switch, as iOS draws one: Categories, Tiles, A–Z; at its end, in the
+     * alphabetical grid, the Edit button.
+     */
+    static final class SwitchView extends FrameLayout {
         private final TextView[] mSegments = new TextView[MODES.length];
         private final GradientDrawable[] mSelected = new GradientDrawable[MODES.length];
+        private final TextView mEdit;
+        private boolean mEditing;
 
         SwitchView(Context context) {
             super(context);
             float dp = context.getResources().getDisplayMetrics().density;
-            setGravity(Gravity.CENTER_HORIZONTAL);
             setPadding(0, Math.round(12 * dp), 0, Math.round(2 * dp));
             LinearLayout group = new LinearLayout(context);
             GradientDrawable background = new GradientDrawable();
@@ -621,23 +650,29 @@ public final class PcAppLibrary {
                 segment.setMinWidth(Math.round(84 * dp));
                 segment.setPadding(Math.round(14 * dp), Math.round(5 * dp), Math.round(14 * dp),
                         Math.round(5 * dp));
-                segment.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        setMode(SwitchView.this, mode);
-                    }
-                });
+                segment.setOnClickListener(v -> setMode(SwitchView.this, mode));
                 mSelected[i] = new GradientDrawable();
                 mSelected[i].setColor((color & 0x00ffffff) | 0x30000000);
                 mSelected[i].setCornerRadius(8 * dp);
                 mSegments[i] = segment;
                 group.addView(segment);
             }
-            addView(group, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            addView(group, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+            mEdit = new TextView(context);
+            mEdit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            mEdit.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
+            mEdit.setTextColor(accentColor(context));
+            mEdit.setGravity(Gravity.CENTER);
+            mEdit.setPadding(Math.round(16 * dp), Math.round(5 * dp), Math.round(20 * dp),
+                    Math.round(5 * dp));
+            mEdit.setOnClickListener(v -> PcAppFolders.setEditing(v, !mEditing));
+            addView(mEdit, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END | Gravity.CENTER_VERTICAL));
         }
 
-        void bind(int mode) {
+        void bind(int mode, boolean editing) {
             for (int i = 0; i < MODES.length; i++) {
                 boolean selected = MODES[i] == mode;
                 mSegments[i].setBackground(selected ? mSelected[i] : null);
@@ -645,6 +680,10 @@ public final class PcAppLibrary {
                         Typeface.create(Typeface.DEFAULT, selected ? 600 : 400, false));
                 mSegments[i].setSelected(selected);
             }
+            mEditing = editing;
+            mEdit.setVisibility(mode == MODE_ALPHABETICAL ? VISIBLE : INVISIBLE);
+            mEdit.setText(editing ? R.string.all_apps_library_edit_done
+                    : R.string.all_apps_library_edit);
         }
     }
 
