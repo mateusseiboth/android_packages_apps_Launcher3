@@ -95,4 +95,18 @@
     <string name="all_apps_library_edit_hint">Hold an app and drop it on another to make a folder</string>
     <!-- Line in a folder opened in Edit mode: how to take an app out of it. [CHAR LIMIT=80] -->
     <string name="all_apps_library_folder_hint">Drag an app out to take it out of the folder</string>
+    <!-- Setting: the view the app drawer shows when it opens. [CHAR LIMIT=40] -->
+    <string name="drawer_default_view_title">Open the app drawer in</string>
+    <string-array name="drawer_default_view_entries">
+        <item>The last one used</item>
+        <item>Categories</item>
+        <item>Tiles</item>
+        <item>A–Z</item>
+    </string-array>
+    <string-array name="drawer_default_view_values" translatable="false">
+        <item>last</item>
+        <item>categories</item>
+        <item>tiles</item>
+        <item>alphabetical</item>
+    </string-array>
 </resources>

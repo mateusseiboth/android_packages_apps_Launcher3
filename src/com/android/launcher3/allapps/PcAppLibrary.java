@@ -36,6 +36,7 @@ import android.view.ViewParent;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.preference.PreferenceDataStore;
 import androidx.recyclerview.widget.RecyclerView;
 import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.R;
@@ -48,6 +49,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.WeakHashMap;
 
@@ -377,6 +379,45 @@ public final class PcAppLibrary {
         // Device-protected: the launcher runs before the user unlocks.
         return context.createDeviceProtectedStorageContext().getSharedPreferences("pc_app_library",
                 Context.MODE_PRIVATE);
+    }
+
+    /** Key of the "Open the app drawer in" setting, in the same prefs as the last view used. */
+    public static final String PREF_DEFAULT_VIEW = "pref_drawer_default_view";
+    private static final String DEFAULT_VIEW_LAST = "last";
+    private static final Map<String, Integer> DEFAULT_VIEWS = Map.of(
+            "categories", MODE_CARDS, "tiles", MODE_TILES, "alphabetical", MODE_ALPHABETICAL);
+
+    /** Stores the setting next to the mode, where the drawer reads it. */
+    public static PreferenceDataStore defaultViewStore(Context context) {
+        final Context app = context.getApplicationContext();
+        return new PreferenceDataStore() {
+            @Override
+            public String getString(String key, String defValue) {
+                return prefs(app).getString(key, defValue);
+            }
+
+            @Override
+            public void putString(String key, String value) {
+                prefs(app).edit().putString(key, value).apply();
+            }
+        };
+    }
+
+    /**
+     * Called when the drawer is reset (it was closed): goes back to the view chosen in the
+     * settings, unless that is "the last one used".
+     */
+    static void applyDefaultView(Context context) {
+        try {
+            Integer wanted = DEFAULT_VIEWS.get(
+                    prefs(context).getString(PREF_DEFAULT_VIEW, DEFAULT_VIEW_LAST));
+            if (wanted == null || wanted == mode(context)) return;
+            prefs(context).edit().putInt("mode", wanted).apply();
+            sOpen.clear();
+            refresh();
+        } catch (Exception e) {
+            Log.w(TAG, "applyDefaultView", e);
+        }
     }
 
     private static int mode(Context context) {
