@@ -232,6 +232,8 @@ public abstract class BaseAllAppsAdapter
 
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+        ViewHolder library = PcAppLibrary.createHolder(this, parent, viewType);
+        if (library != null) return library;
         switch (viewType) {
             case VIEW_TYPE_ICON:
                 return new ViewHolder(getIconOnCreateSetup(parent));
@@ -275,6 +277,7 @@ public abstract class BaseAllAppsAdapter
 
     @Override
     public void onBindViewHolder(ViewHolder holder, int position) {
+        if (PcAppLibrary.bindHolder(this, holder, position)) return;
         holder.itemView.setVisibility(View.VISIBLE);
         switch (holder.getItemViewType()) {
             case VIEW_TYPE_PRIVATE_SPACE_APP_ICON:
@@ -361,7 +364,7 @@ public abstract class BaseAllAppsAdapter
         }
     }
 
-    private BubbleTextView getIconOnCreateSetup(ViewGroup parent) {
+    BubbleTextView getIconOnCreateSetup(ViewGroup parent) {
         boolean twoLines = mActivityContext.getDeviceProfile().inv.enableTwoLinesInAllApps;
         int layout;
         if (mActivityContext instanceof SecondaryDisplayLauncher sdl && sdl.isOnlyAppDrawer()) {

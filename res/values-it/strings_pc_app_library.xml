@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The LineageOS Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+    <string name="all_apps_library_mode_categories">Categorie</string>
+    <string name="all_apps_library_mode_tiles">Riquadri</string>
+    <string name="all_apps_library_mode_alphabetical">A–Z</string>
+    <string name="all_apps_library_social">Social e comunicazione</string>
+    <string name="all_apps_library_productivity">Produttività e finanza</string>
+    <string name="all_apps_library_internet">Internet</string>
+    <string name="all_apps_library_games">Giochi</string>
+    <string name="all_apps_library_video">Film e video</string>
+    <string name="all_apps_library_audio">Musica e audio</string>
+    <string name="all_apps_library_images">Foto e immagini</string>
+    <string name="all_apps_library_maps">Mappe e navigazione</string>
+    <string name="all_apps_library_news">Notizie e lettura</string>
+    <string name="all_apps_library_linux">App Linux</string>
+    <string name="all_apps_library_stores">Negozi di app</string>
+    <string name="all_apps_library_utilities">Utilità</string>
+    <string name="all_apps_library_system">Sistema</string>
+    <string name="all_apps_library_accessibility">Accessibilità</string>
+    <string name="all_apps_library_other">Altro</string>
+    <string name="all_apps_library_recent">Aggiunte di recente</string>
+    <string name="all_apps_library_social_short">Social</string>
+    <string name="all_apps_library_productivity_short">Produttività</string>
+    <string name="all_apps_library_internet_short">Internet</string>
+    <string name="all_apps_library_games_short">Giochi</string>
+    <string name="all_apps_library_video_short">Video</string>
+    <string name="all_apps_library_audio_short">Musica</string>
+    <string name="all_apps_library_images_short">Foto</string>
+    <string name="all_apps_library_maps_short">Mappe</string>
+    <string name="all_apps_library_news_short">Notizie</string>
+    <string name="all_apps_library_linux_short">Linux</string>
+    <string name="all_apps_library_stores_short">Negozi</string>
+    <string name="all_apps_library_utilities_short">Utilità</string>
+    <string name="all_apps_library_system_short">Sistema</string>
+    <string name="all_apps_library_accessibility_short">Accessibilità</string>
+    <string name="all_apps_library_other_short">Altro</string>
+    <string name="all_apps_library_recent_short">Recenti</string>
+</resources>
