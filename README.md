@@ -52,6 +52,11 @@ tablet recents animation, which slides the whole desktop and a copy of the runni
 screen as a carousel. A three finger swipe up while Overview is already open, in tablet mode (no
 active desk) and the other directions (down for the notification shade) are unchanged.
 
+Overview keeps every window of the active desk inside the Desktop card. A freeform window that the
+recents list reports on its own (Shell lists it before the desk knows it) is folded into the desk of
+its display when the list is built (`RecentTasksList`), and a running window of the desk never gets a
+stub card of its own beside the Desktop (`RecentsViewUtils.getRunningTaskViewFromGroupTaskInfo`).
+
 ## Linux apps
 
 The Linux apps of the containers (PcTerminal and PcWayland, `packages/apps/PcWayland`) show as apps of
