@@ -15,6 +15,9 @@
  */
 package com.android.launcher3.allapps;
 
+import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PC_LIBRARY_FOLDER;
+import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PC_LIBRARY_HINT;
+
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
@@ -79,11 +82,6 @@ import org.json.JSONObject;
 final class PcAppFolders {
     private static final String TAG = "PcAppFolders";
 
-    /** VIEW_TYPE_ICON's bit gives a folder a cell of the grid, as an app's. */
-    static final int VIEW_TYPE_FOLDER = (1 << 23) | BaseAllAppsAdapter.VIEW_TYPE_ICON;
-    /** The divider's bit starts a new row of icons after it. */
-    static final int VIEW_TYPE_HINT = (1 << 24) | BaseAllAppsAdapter.VIEW_TYPE_ALL_APPS_DIVIDER;
-
     private static final String PREF_FOLDERS = "folders";
 
     /** Up to how many apps a folder's icon shows. */
@@ -110,7 +108,7 @@ final class PcAppFolders {
         final List<AppInfo> apps;
 
         FolderItem(Folder folder, List<AppInfo> apps) {
-            super(VIEW_TYPE_FOLDER);
+            super(VIEW_TYPE_PC_LIBRARY_FOLDER);
             this.folder = folder;
             this.name = folder.name;
             this.apps = apps;
@@ -131,7 +129,7 @@ final class PcAppFolders {
     /** What Edit mode does, over the grid. */
     static final class Hint extends AdapterItem {
         Hint() {
-            super(VIEW_TYPE_HINT);
+            super(VIEW_TYPE_PC_LIBRARY_HINT);
         }
 
         @Override
@@ -358,7 +356,7 @@ final class PcAppFolders {
 
     static ViewHolder createHolder(BaseAllAppsAdapter adapter, ViewGroup parent, int viewType) {
         Context context = parent.getContext();
-        if (viewType == VIEW_TYPE_HINT) {
+        if (viewType == VIEW_TYPE_PC_LIBRARY_HINT) {
             float dp = context.getResources().getDisplayMetrics().density;
             TextView hint = new TextView(context);
             hint.setText(R.string.all_apps_library_edit_hint);
