@@ -364,7 +364,7 @@ public class TaskbarManagerImpl {
         cleanupTasks.addCloseable(getTaskbarUiThread(), classicBarSafeCloseable);
 
         // SystemUI says how wide its status area is once it is laid out: the icons make room for it.
-        ContentObserver statusWidthObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+        ContentObserver statusWidthObserver = new ContentObserver(getTaskbarUiThread().getHandler()) {
             @Override
             public void onChange(boolean selfChange) {
                 mResources.forEach(resource -> {
