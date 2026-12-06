@@ -45,12 +45,16 @@ they are copied), and only the icon under the pointer moves when a selection is 
 ## Three finger swipe up on the desktop
 
 With the desktop showing (an active desk on the display), a three finger swipe up on the touchpad
-opens Overview with the windows of the desk spread out, the same as the Overview key. Android's
-exploded desktop view does the layout; the gesture only sends the Overview command
-(`TrackpadDesktopOverviewInputConsumer`, chosen in `InputConsumerUtils`). Before, the swipe ran the
-tablet recents animation, which slides the whole desktop and a copy of the running app across the
-screen as a carousel. A three finger swipe up while Overview is already open, in tablet mode (no
-active desk) and the other directions (down for the notification shade) are unchanged.
+follows the fingers: the desktop shrinks toward Overview and its windows spread out side by side
+(exploded desktop view) as the fingers move. Lifting the fingers finishes the Overview or puts the
+desktop back, by distance and speed. It is the swipe up handler of the navigation bar gesture
+(`AbsSwipeUpHandler`); `TrackpadDesktopOverviewInputConsumer` (chosen in `InputConsumerUtils`) only
+measures the swipe against the touchpad, not against pixels, so it feels the same on every touchpad:
+the fingers must travel 4% of the touchpad before the direction counts, and 45% of its height takes
+the swipe all the way to Overview (the gesture offsets of the touch event, a fraction of the
+touchpad). `AbsSwipeUpHandler.updateDeskExplodeProgress` ties the spreading of the windows to the
+swipe. A three finger swipe up while Overview is already open, in tablet mode (no active desk) and
+the other directions (down for the notification shade) are unchanged.
 
 Overview keeps every window of the active desk inside the Desktop card. A freeform window that the
 recents list reports on its own (Shell lists it before the desk knows it) is folded into the desk of

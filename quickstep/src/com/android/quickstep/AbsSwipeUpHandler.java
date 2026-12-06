@@ -1028,6 +1028,20 @@ public abstract class AbsSwipeUpHandler<
         applyScrollAndTransform();
 
         updateLauncherTransitionProgress();
+        updateDeskExplodeProgress();
+    }
+
+    /**
+     * The three finger swipe up from the desktop spreads the windows out with the fingers. The
+     * release then finishes or reverses it (RecentsViewUtils#onPrepareGestureEndAnimation).
+     */
+    private void updateDeskExplodeProgress() {
+        if (mRecentsView == null || !isGestureOngoing()
+                || !mGestureState.isThreeFingerTrackpadGesture()
+                || !(mRecentsView.getRunningTaskView() instanceof DesktopTaskView)) {
+            return;
+        }
+        mRecentsView.setDeskExplodeProgress(getCurrentShiftValue());
     }
 
     private void updateLauncherTransitionProgress() {

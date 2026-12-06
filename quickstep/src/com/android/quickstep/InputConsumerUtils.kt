@@ -342,11 +342,10 @@ object InputConsumerUtils {
                         )
                 base =
                     TrackpadDesktopOverviewInputConsumer(
+                        context,
                         gestureState.displayId,
                         base,
                         inputMonitorCompat,
-                        overviewCommandHelper,
-                        deviceState.touchSlop,
                     )
             }
 

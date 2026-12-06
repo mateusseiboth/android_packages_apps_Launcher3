@@ -31,6 +31,12 @@ public class MotionEventsUtils {
     /** {@link MotionEvent#AXIS_GESTURE_SWIPE_FINGER_COUNT} is hidden. */
     private static final int AXIS_GESTURE_SWIPE_FINGER_COUNT = 53;
 
+    /** {@link MotionEvent#AXIS_GESTURE_X_OFFSET} is hidden. */
+    private static final int AXIS_GESTURE_X_OFFSET = 48;
+
+    /** {@link MotionEvent#AXIS_GESTURE_Y_OFFSET} is hidden. */
+    private static final int AXIS_GESTURE_Y_OFFSET = 49;
+
     @TargetApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public static boolean isTrackpadScroll(MotionEvent event) {
         return event.getClassification() == CLASSIFICATION_TWO_FINGER_SWIPE;
@@ -53,5 +59,26 @@ public class MotionEventsUtils {
 
     public static boolean isTrackpadMotionEvent(MotionEvent event) {
         return isTrackpadScroll(event) || isTrackpadMultiFingerSwipe(event);
+    }
+
+    /**
+     * Distance the fingers of a trackpad multi-finger swipe moved since the previous event, along
+     * X, as a fraction of the touchpad width (history included). Zero when the event has none.
+     */
+    public static float getTrackpadGestureOffsetX(MotionEvent event) {
+        return sumGestureOffset(event, AXIS_GESTURE_X_OFFSET);
+    }
+
+    /** Same as {@link #getTrackpadGestureOffsetX}, along Y, as a fraction of the touchpad height. */
+    public static float getTrackpadGestureOffsetY(MotionEvent event) {
+        return sumGestureOffset(event, AXIS_GESTURE_Y_OFFSET);
+    }
+
+    private static float sumGestureOffset(MotionEvent event, int axis) {
+        float sum = event.getAxisValue(axis);
+        for (int i = 0; i < event.getHistorySize(); i++) {
+            sum += event.getHistoricalAxisValue(axis, 0, i);
+        }
+        return sum;
     }
 }
