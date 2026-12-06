@@ -2598,8 +2598,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     }
 
     static int readClassicStatusWidthPx(Context context) {
-        return Secure.getIntForUser(context.getContentResolver(), "pc_status_width_px", 0,
-                android.os.UserHandle.USER_CURRENT);
+        return Secure.getInt(context.getContentResolver(), "pc_status_width_px", 0);
     }
 
     public boolean isUserSetupComplete() {
