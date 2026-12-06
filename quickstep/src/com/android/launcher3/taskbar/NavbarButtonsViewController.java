@@ -406,6 +406,7 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         if (alwaysShowButtons) {
             initButtons(mNavButtonContainer, mEndContextualContainer,
                     mControllers.navButtonController);
+            publishClassicNavWidth();
             updateButtonLayoutSpacing();
             updateStateForFlag(FLAG_SMALL_SCREEN, isPhoneMode);
 
@@ -1404,6 +1405,27 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
             mNavBarLocationAnimator.cancel();
             mNavBarLocationAnimator = null;
         }
+    }
+
+    /**
+     * The classic layout puts SystemUI's status area right before the 3 buttons: say how much room
+     * they take at the right end, measured where they are laid out (Settings.System
+     * pc_nav_width_px), and again whenever it changes.
+     */
+    private void publishClassicNavWidth() {
+        if (!mContext.isClassicBar()) {
+            return;
+        }
+        mNavButtonContainer.addOnLayoutChangeListener(
+                (v, l, t, r, b, ol, ot, or, ob) -> {
+                    var params = (FrameLayout.LayoutParams) v.getLayoutParams();
+                    int width = (r - l) + params.getMarginEnd();
+                    if (width <= 0 || width == (or - ol) + params.getMarginEnd()) {
+                        return;
+                    }
+                    Settings.System.putIntForUser(mContext.getContentResolver(),
+                            "pc_nav_width_px", width, android.os.UserHandle.USER_CURRENT);
+                });
     }
 
     private int getNavBarTranslationX(BubbleBarLocation location) {

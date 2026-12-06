@@ -287,9 +287,20 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
     }
 
     /**
+     * The field only follows device profile changes, which do not come before the first layout:
+     * the classic layout (start aligned whatever the profile says) has to hold from the start.
+     */
+    private void applyClassicStartAlign() {
+        if (mActivityContext.isClassicBar()) {
+            mShouldTryStartAlign = mActivityContext.shouldStartAlignTaskbar();
+        }
+    }
+
+    /**
      * @return the maximum number of 'icons' that can fit in the taskbar.
      */
     private int calculateMaxNumIcons() {
+        applyClassicStartAlign();
         DeviceProfile deviceProfile = mActivityContext.getDeviceProfile();
         int availableWidth = deviceProfile.getDeviceProperties().getWidthPx();
         int defaultEdgeMargin = getResources().getDimensionPixelSize(
@@ -305,6 +316,8 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
         availableWidth -= Math.max(
                 defaultEdgeMargin + (mShouldTryStartAlign ? 0 : spaceForBubbleBar),
                 mShouldTryStartAlign ? 0 : deviceProfile.getHotseatProfile().getBarEndOffset());
+        // Classic layout: the status area sits between the icons and the buttons.
+        availableWidth -= mActivityContext.getClassicStatusWidthPx();
 
         // The space taken by an item icon used during layout.
         int iconSize = 2 * mItemMarginLeftRight + mIconTouchSize;
@@ -1442,10 +1455,13 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
 
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        applyClassicStartAlign();
         int spaceNeeded = getIconLayoutWidth();
         boolean layoutRtl = isLayoutRtl();
         DeviceProfile deviceProfile = mActivityContext.getDeviceProfile();
-        int navSpaceNeeded = deviceProfile.getHotseatProfile().getBarEndOffset();
+        // The classic layout also keeps the icons out of SystemUI's status area before the buttons.
+        int navSpaceNeeded = deviceProfile.getHotseatProfile().getBarEndOffset()
+                + mActivityContext.getClassicStatusWidthPx();
         int centerAlignIconEnd = (right + left + spaceNeeded) / 2;
         int iconEnd = centerAlignIconEnd;
         if (mShouldTryStartAlign) {

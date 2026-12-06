@@ -240,6 +240,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private static final String IME_DRAWS_IME_NAV_BAR_RES_NAME = "config_imeDrawsImeNavBar";
 
     static final Uri URI_PC_SINGLE_BAR = Secure.getUriFor("pc_single_bar");
+    static final Uri URI_PC_STATUS_WIDTH = Secure.getUriFor("pc_status_width_px");
     static final Uri URI_PC_CLASSIC_BAR = Secure.getUriFor("pc_classic_bar");
     private static final Uri URI_USER_SETUP_COMPLETE = Secure.getUriFor(Secure.USER_SETUP_COMPLETE);
     private static final Uri URI_NAV_BAR_KIDS_MODE = Secure.getUriFor(Secure.NAV_BAR_KIDS_MODE);
@@ -308,6 +309,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final boolean mIsUserSetupComplete;
     private final boolean mIsSingleBar;
     private final boolean mIsClassicBar;
+    private final int mClassicStatusWidthPx;
     private final boolean mIsNavBarKidsMode;
     private final boolean mIsTaskbarEnabled;
     private final boolean mIsNavbarHintEnabled;
@@ -375,6 +377,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         mIsUserSetupComplete = settingsCache.getValue(URI_USER_SETUP_COMPLETE);
         mIsSingleBar = settingsCache.getValue(URI_PC_SINGLE_BAR);
         mIsClassicBar = mIsSingleBar && settingsCache.getValue(URI_PC_CLASSIC_BAR);
+        mClassicStatusWidthPx = mIsClassicBar ? readClassicStatusWidthPx(this) : 0;
         mIsNavBarKidsMode = settingsCache.getValue(URI_NAV_BAR_KIDS_MODE);
         mIsTaskbarEnabled = settingsCache.getValue(URI_ENABLE_TASKBAR);
         mIsNavbarHintEnabled = settingsCache.getValue(URI_NAVIGATION_BAR_HINT);
@@ -2584,6 +2587,19 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      */
     public boolean isClassicBar() {
         return mIsClassicBar;
+    }
+
+    /**
+     * Classic layout: width in pixels of SystemUI's status area, which sits between the icons and
+     * the 3 buttons (Settings.Secure pc_status_width_px, written by SystemUI), or 0.
+     */
+    public int getClassicStatusWidthPx() {
+        return mClassicStatusWidthPx;
+    }
+
+    static int readClassicStatusWidthPx(Context context) {
+        return Secure.getIntForUser(context.getContentResolver(), "pc_status_width_px", 0,
+                android.os.UserHandle.USER_CURRENT);
     }
 
     public boolean isUserSetupComplete() {
