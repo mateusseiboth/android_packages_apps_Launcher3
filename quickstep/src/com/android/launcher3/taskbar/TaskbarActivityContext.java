@@ -240,6 +240,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private static final String IME_DRAWS_IME_NAV_BAR_RES_NAME = "config_imeDrawsImeNavBar";
 
     static final Uri URI_PC_SINGLE_BAR = Secure.getUriFor("pc_single_bar");
+    static final Uri URI_PC_CLASSIC_BAR = Secure.getUriFor("pc_classic_bar");
     private static final Uri URI_USER_SETUP_COMPLETE = Secure.getUriFor(Secure.USER_SETUP_COMPLETE);
     private static final Uri URI_NAV_BAR_KIDS_MODE = Secure.getUriFor(Secure.NAV_BAR_KIDS_MODE);
     private static final Uri URI_ENABLE_TASKBAR = LineageSettings.System.getUriFor(
@@ -306,6 +307,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final boolean mIsSafeModeEnabled;
     private final boolean mIsUserSetupComplete;
     private final boolean mIsSingleBar;
+    private final boolean mIsClassicBar;
     private final boolean mIsNavBarKidsMode;
     private final boolean mIsTaskbarEnabled;
     private final boolean mIsNavbarHintEnabled;
@@ -372,6 +374,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         SettingsCache settingsCache = SettingsCache.INSTANCE.get(this);
         mIsUserSetupComplete = settingsCache.getValue(URI_USER_SETUP_COMPLETE);
         mIsSingleBar = settingsCache.getValue(URI_PC_SINGLE_BAR);
+        mIsClassicBar = mIsSingleBar && settingsCache.getValue(URI_PC_CLASSIC_BAR);
         mIsNavBarKidsMode = settingsCache.getValue(URI_NAV_BAR_KIDS_MODE);
         mIsTaskbarEnabled = settingsCache.getValue(URI_ENABLE_TASKBAR);
         mIsNavbarHintEnabled = settingsCache.getValue(URI_NAVIGATION_BAR_HINT);
@@ -1012,6 +1015,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     /** Returns whether taskbar should start align. */
     public boolean shouldStartAlignTaskbar() {
+        // The classic layout starts the icons at the left edge, whatever the profile says.
+        if (mIsClassicBar) {
+            return isThreeButtonNav();
+        }
         // The single bar has the 3 buttons at the start, the icons stay centered.
         return isThreeButtonNav() && !mIsSingleBar
                 && mDeviceProfile.getTaskbarProfile().isStartAlignTaskbar();
@@ -2568,6 +2575,15 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      */
     public boolean isSingleBar() {
         return mIsSingleBar;
+    }
+
+    /**
+     * Whether the classic layout is on (Settings.Secure pc_classic_bar, single bar only): the icons
+     * start at the left edge and the 3 navigation buttons go to the right end, after SystemUI's
+     * status bar contents.
+     */
+    public boolean isClassicBar() {
+        return mIsClassicBar;
     }
 
     public boolean isUserSetupComplete() {

@@ -354,6 +354,12 @@ public class TaskbarManagerImpl {
                         v -> onSettingChanged(v, TaskbarActivityContext::isSingleBar));
         cleanupTasks.addCloseable(getTaskbarUiThread(), singleBarSafeCloseable);
 
+        var classicBarSafeCloseable = settingsCache
+                .getListenableRef(TaskbarActivityContext.URI_PC_CLASSIC_BAR)
+                .forEach(getTaskbarUiThread(),
+                        v -> onSettingChanged(v, TaskbarActivityContext::isClassicBar));
+        cleanupTasks.addCloseable(getTaskbarUiThread(), classicBarSafeCloseable);
+
         var navBarKidsModeSafeCloseable = settingsCache.getListenableRef(NAV_BAR_KIDS_MODE).forEach(
                 getTaskbarUiThread(),
                 v -> onSettingChanged(v, TaskbarActivityContext::isInKidsMode));
