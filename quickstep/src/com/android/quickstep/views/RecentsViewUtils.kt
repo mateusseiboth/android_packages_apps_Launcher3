@@ -815,7 +815,7 @@ constructor(
                 ?: getDesktopTaskViewContaining(runningTaskIds)
         }
 
-    private fun getDesktopTaskViewContaining(taskIds: IntArray): DesktopTaskView? =
+    private fun getDesktopTaskViewContaining(taskIds: kotlin.IntArray): DesktopTaskView? =
         taskIds.takeIf { it.isNotEmpty() }?.let { ids ->
             taskViews.filterIsInstance<DesktopTaskView>().firstOrNull { desk ->
                 ids.all { id -> desk.taskIds.contains(id) }
