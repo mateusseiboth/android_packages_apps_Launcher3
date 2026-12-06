@@ -5991,4 +5991,12 @@ public abstract class RecentsView<
     public Map<TaskView, Integer> getTaskViewsDismissPrimaryTranslations() {
         return mTaskViewsDismissPrimaryTranslations;
     }
+
+    /**
+     * Spreads the windows of the desk out as the swipe from the desktop to Overview goes on:
+     * 0 is the desktop as it is, 1 is every window side by side.
+     */
+    public void setDeskExplodeProgress(float progress) {
+        mUtils.setDeskExplodeProgress(Utilities.boundToRange(progress, 0f, 1f));
+    }
 }
