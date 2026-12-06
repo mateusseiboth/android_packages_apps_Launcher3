@@ -1465,9 +1465,12 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
         int centerAlignIconEnd = (right + left + spaceNeeded) / 2;
         int iconEnd = centerAlignIconEnd;
         if (mShouldTryStartAlign) {
-            int startSpacingPx =
-                    deviceProfile.getHotseatProfile().getInlineNavButtonsEndSpacingPx();
-            if (mControllerCallbacks.isBubbleBarEnabled()
+            // The classic layout starts at the left edge: the buttons are not on this side.
+            int startSpacingPx = mActivityContext.isClassicBar() ? 0
+                    : deviceProfile.getHotseatProfile().getInlineNavButtonsEndSpacingPx();
+            // The bubble bar's place next to the buttons does not apply to the classic layout.
+            if (!mActivityContext.isClassicBar()
+                    && mControllerCallbacks.isBubbleBarEnabled()
                     && mBubbleBarLocation != null
                     && mActivityContext.shouldStartAlignTaskbar()) {
                 iconEnd = (int) getTaskBarIconsEndForBubbleBarLocation(mBubbleBarLocation);
