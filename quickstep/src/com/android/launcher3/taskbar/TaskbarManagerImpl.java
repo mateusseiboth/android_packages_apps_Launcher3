@@ -46,7 +46,10 @@ import android.content.Intent;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.database.ContentObserver;
 import android.os.Handler;
+import android.os.Looper;
+import android.os.UserHandle;
 import android.os.IBinder;
 import android.os.Trace;
 import android.provider.Settings;
@@ -359,6 +362,26 @@ public class TaskbarManagerImpl {
                 .forEach(getTaskbarUiThread(),
                         v -> onSettingChanged(v, TaskbarActivityContext::isClassicBar));
         cleanupTasks.addCloseable(getTaskbarUiThread(), classicBarSafeCloseable);
+
+        // SystemUI says how wide its status area is once it is laid out: the icons make room for it.
+        ContentObserver statusWidthObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+            @Override
+            public void onChange(boolean selfChange) {
+                mResources.forEach(resource -> {
+                    var activity = resource.getTaskbar();
+                    if (activity != null && activity.isClassicBar()
+                            && activity.getClassicStatusWidthPx()
+                                    != TaskbarActivityContext.readClassicStatusWidthPx(activity)) {
+                        recreateTaskbarForDisplay(resource, 0, "pcStatusWidthChanged");
+                    }
+                });
+            }
+        };
+        mBaseContext.getContentResolver().registerContentObserver(
+                TaskbarActivityContext.URI_PC_STATUS_WIDTH, false, statusWidthObserver,
+                UserHandle.USER_ALL);
+        cleanupTasks.addCloseable(getTaskbarUiThread(), () ->
+                mBaseContext.getContentResolver().unregisterContentObserver(statusWidthObserver));
 
         var navBarKidsModeSafeCloseable = settingsCache.getListenableRef(NAV_BAR_KIDS_MODE).forEach(
                 getTaskbarUiThread(),
