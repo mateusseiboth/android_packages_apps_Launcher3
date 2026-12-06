@@ -15,6 +15,14 @@
  */
 package com.android.launcher3.allapps;
 
+import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PC_LIBRARY_FOLDER;
+import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PC_LIBRARY_HINT;
+import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PC_LIBRARY_SWITCH;
+import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PC_LIBRARY_TILES;
+import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PC_LIBRARY_TITLE;
+import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
+import static com.android.launcher3.util.Executors.MODEL_EXECUTOR;
+
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherApps;
@@ -25,6 +33,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.UserHandle;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
@@ -51,7 +60,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * All apps as an App Library, after the iPad's: a square tile per category with three of its apps
@@ -66,14 +77,6 @@ import java.util.WeakHashMap;
  */
 public final class PcAppLibrary {
     private static final String TAG = "PcAppLibrary";
-
-    /**
-     * VIEW_TYPE_ALL_APPS_DIVIDER's bit makes AlphabeticalAppsList start a new row of icons after
-     * these.
-     */
-    public static final int VIEW_TYPE_TITLE = (1 << 20) | 8;
-    public static final int VIEW_TYPE_TILES = (1 << 21) | 8;
-    public static final int VIEW_TYPE_SWITCH = (1 << 22) | 8;
 
     /**
      * The views, as stored; until one is picked, `settings put global pc_app_library N` picks the
@@ -177,8 +180,14 @@ public final class PcAppLibrary {
     private static final long RECENT_DAYS = 30;
     private static final int RECENT_MAX = 24;
 
-    /** Per package: category, whether a system app, first install time. */
-    private static final HashMap<String, long[]> sPackages = new HashMap<>();
+    /**
+     * Per package: category, whether a system app, first install time. Read on the model's thread
+     * (load), dropped when the package changes or goes away (PackageWatcher).
+     */
+    private static final ConcurrentHashMap<String, long[]> sPackages = new ConcurrentHashMap<>();
+    /** The packages a load is reading. */
+    private static final Set<String> sLoading = ConcurrentHashMap.newKeySet();
+    private static boolean sWatching;
     /** The category each list shows opened, if any. */
     private static final WeakHashMap<AlphabeticalAppsList, Integer> sOpen = new WeakHashMap<>();
     private static final WeakHashMap<RecyclerView, Boolean> sWatched = new WeakHashMap<>();
@@ -205,7 +214,7 @@ public final class PcAppLibrary {
         final boolean opened;
 
         Title(int category, CharSequence title, boolean opened) {
-            super(VIEW_TYPE_TITLE);
+            super(VIEW_TYPE_PC_LIBRARY_TITLE);
             this.category = category;
             this.title = title;
             this.opened = opened;
@@ -229,7 +238,7 @@ public final class PcAppLibrary {
         final boolean editing;
 
         Switch(int mode, boolean editing) {
-            super(VIEW_TYPE_SWITCH);
+            super(VIEW_TYPE_PC_LIBRARY_SWITCH);
             this.mode = mode;
             this.editing = editing;
         }
@@ -253,7 +262,7 @@ public final class PcAppLibrary {
         final ArrayList<List<AppInfo>> apps;
 
         TileRow(int columns, int[] categories, ArrayList<List<AppInfo>> apps) {
-            super(VIEW_TYPE_TILES);
+            super(VIEW_TYPE_PC_LIBRARY_TILES);
             this.columns = columns;
             this.categories = categories;
             this.apps = apps;
@@ -290,6 +299,7 @@ public final class PcAppLibrary {
             if (apps.isEmpty()) return -1;
             int mode = mode(context);
             sLists.put(list, Boolean.TRUE);
+            load(context, apps);
 
             ArrayList<List<AppInfo>> groups = new ArrayList<>();
             for (int i = 0; i < COUNT; i++) groups.add(new ArrayList<AppInfo>());
@@ -468,16 +478,67 @@ public final class PcAppLibrary {
         }
     }
 
-    /** {category, 1 if a system app, first install time}. */
-    @SuppressWarnings("deprecation") // FLAG_IS_GAME, still set by older games
+    private static String packageOf(AppInfo app) {
+        return app.componentName == null ? "" : app.componentName.getPackageName();
+    }
+
+    /**
+     * {category, 1 if a system app, first install time}: what load read, or until then a guess from
+     * the package name, which asks the system nothing.
+     */
     private static long[] describe(Context context, AppInfo app) {
-        String pkg = app.componentName == null ? "" : app.componentName.getPackageName();
-        long[] cached = sPackages.get(pkg);
-        if (cached != null) return cached;
+        String pkg = packageOf(app);
+        long[] p = sPackages.get(pkg);
+        if (p != null) return p;
+        Integer known = KNOWN.get(pkg);
+        return new long[] {known != null ? known : keywords(pkg, OTHER), 0, 0};
+    }
+
+    /** The category of the first keyword in the package name, else fallback. */
+    private static int keywords(String pkg, int fallback) {
+        String p = pkg.toLowerCase(Locale.ROOT);
+        for (int k = 0; k < KEYWORDS.length; k++) {
+            for (String word : KEYWORDS[k]) {
+                if (p.contains(word)) return KEYWORD_CATEGORY[k];
+            }
+        }
+        return fallback;
+    }
+
+    /**
+     * Reads, on the model's thread, the packages of the apps not read yet, then rebuilds the lists:
+     * LauncherApps and PackageManager answer through the system, too slowly for the main thread
+     * when there are many apps.
+     */
+    private static void load(Context context, List<AppInfo> apps) {
+        watchPackages(context);
+        final ArrayList<String> packages = new ArrayList<>();
+        final ArrayList<UserHandle> users = new ArrayList<>();
+        for (AppInfo app : apps) {
+            String pkg = packageOf(app);
+            if (!sPackages.containsKey(pkg) && sLoading.add(pkg)) {
+                packages.add(pkg);
+                users.add(app.user);
+            }
+        }
+        if (packages.isEmpty()) return;
+        final Context appContext = context.getApplicationContext();
+        MODEL_EXECUTOR.execute(() -> {
+            for (int i = 0; i < packages.size(); i++) {
+                String pkg = packages.get(i);
+                sPackages.put(pkg, read(appContext, pkg, users.get(i)));
+                sLoading.remove(pkg);
+            }
+            MAIN_EXECUTOR.execute(PcAppLibrary::refresh);
+        });
+    }
+
+    /** The same as describe, but read from the system: not on the main thread. */
+    @SuppressWarnings("deprecation") // FLAG_IS_GAME, still set by older games
+    private static long[] read(Context context, String pkg, UserHandle user) {
         ApplicationInfo info = null;
         try {
-            info = context.getSystemService(LauncherApps.class)
-                    .getApplicationInfo(pkg, 0, app.user);
+            info = context.getSystemService(LauncherApps.class).getApplicationInfo(pkg, 0, user);
         } catch (Exception e) {
             // keep the package name's guess
         }
@@ -497,22 +558,55 @@ public final class PcAppLibrary {
         } else if (info != null && (info.flags & ApplicationInfo.FLAG_IS_GAME) != 0) {
             category = GAMES;
         } else {
-            category = -1;
-            String p = pkg.toLowerCase(Locale.ROOT);
-            for (int k = 0; k < KEYWORDS.length && category < 0; k++) {
-                for (String word : KEYWORDS[k]) {
-                    if (p.contains(word)) {
-                        category = KEYWORD_CATEGORY[k];
-                        break;
-                    }
-                }
-            }
-            if (category < 0) category = system ? UTILITIES : OTHER;
+            category = keywords(pkg, system ? UTILITIES : OTHER);
         }
         Log.i(TAG, pkg + " (declared " + (info == null ? "?" : info.category) + ") -> " + category);
-        long[] p = {category, system ? 1 : 0, installed};
-        sPackages.put(pkg, p);
-        return p;
+        return new long[] {category, system ? 1 : 0, installed};
+    }
+
+    /** Starts PackageWatcher, once. */
+    private static void watchPackages(Context context) {
+        if (sWatching) return;
+        sWatching = true;
+        context.getSystemService(LauncherApps.class).registerCallback(new PackageWatcher(),
+                MODEL_EXECUTOR.getHandler());
+    }
+
+    /**
+     * Forgets what was read about a package when it is installed, updated, changed or removed, and
+     * rebuilds the lists, which read it again.
+     */
+    private static final class PackageWatcher extends LauncherApps.Callback {
+        @Override
+        public void onPackageAdded(String packageName, UserHandle user) {
+            forget(packageName);
+        }
+
+        @Override
+        public void onPackageChanged(String packageName, UserHandle user) {
+            forget(packageName);
+        }
+
+        @Override
+        public void onPackageRemoved(String packageName, UserHandle user) {
+            forget(packageName);
+        }
+
+        @Override
+        public void onPackagesAvailable(String[] packageNames, UserHandle user, boolean replacing) {
+            forget(packageNames);
+        }
+
+        @Override
+        public void onPackagesUnavailable(String[] packageNames, UserHandle user,
+                boolean replacing) {
+            forget(packageNames);
+        }
+
+        private static void forget(String... packageNames) {
+            for (String pkg : packageNames) sPackages.remove(pkg);
+            MAIN_EXECUTOR.execute(PcAppLibrary::refresh);
+        }
     }
 
     private static int declared(int category) {
@@ -589,24 +683,24 @@ public final class PcAppLibrary {
     /** The view of a title, a row of tiles or a folder, or null for the adapter's own types. */
     static ViewHolder createHolder(BaseAllAppsAdapter adapter, ViewGroup parent,
             int viewType) {
-        if (viewType == VIEW_TYPE_SWITCH) {
+        if (viewType == VIEW_TYPE_PC_LIBRARY_SWITCH) {
             SwitchView view = new SwitchView(parent.getContext());
             view.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
             PcAppFolders.attach(adapter, parent);
             return new ViewHolder(view);
         }
-        if (viewType == PcAppFolders.VIEW_TYPE_FOLDER || viewType == PcAppFolders.VIEW_TYPE_HINT) {
+        if (viewType == VIEW_TYPE_PC_LIBRARY_FOLDER || viewType == VIEW_TYPE_PC_LIBRARY_HINT) {
             return PcAppFolders.createHolder(adapter, parent, viewType);
         }
-        if (viewType == VIEW_TYPE_TILES) {
+        if (viewType == VIEW_TYPE_PC_LIBRARY_TILES) {
             TileRowView row = new TileRowView(parent.getContext(), adapter);
             row.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
             watch(adapter, parent);
             return new ViewHolder(row);
         }
-        if (viewType != VIEW_TYPE_TITLE) return null;
+        if (viewType != VIEW_TYPE_PC_LIBRARY_TITLE) return null;
         Context context = parent.getContext();
         float dp = context.getResources().getDisplayMetrics().density;
         TextView title = new TextView(context);
@@ -628,13 +722,14 @@ public final class PcAppLibrary {
     static boolean bindHolder(final BaseAllAppsAdapter adapter, ViewHolder holder,
             int position) {
         int type = holder.getItemViewType();
-        if (type != VIEW_TYPE_TITLE && type != VIEW_TYPE_TILES && type != VIEW_TYPE_SWITCH
-                && type != PcAppFolders.VIEW_TYPE_FOLDER && type != PcAppFolders.VIEW_TYPE_HINT) {
+        if (type != VIEW_TYPE_PC_LIBRARY_TITLE && type != VIEW_TYPE_PC_LIBRARY_TILES
+                && type != VIEW_TYPE_PC_LIBRARY_SWITCH && type != VIEW_TYPE_PC_LIBRARY_FOLDER
+                && type != VIEW_TYPE_PC_LIBRARY_HINT) {
             return false;
         }
         List<AdapterItem> items = adapter.mApps.getAdapterItems();
         AdapterItem item = position >= 0 && position < items.size() ? items.get(position) : null;
-        if (type == PcAppFolders.VIEW_TYPE_FOLDER) {
+        if (type == VIEW_TYPE_PC_LIBRARY_FOLDER) {
             PcAppFolders.bind(holder, item);
         } else if (item instanceof Switch) {
             ((SwitchView) holder.itemView).bind(((Switch) item).mode, ((Switch) item).editing);
