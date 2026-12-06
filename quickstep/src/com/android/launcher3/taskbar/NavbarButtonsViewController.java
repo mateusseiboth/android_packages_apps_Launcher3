@@ -1423,8 +1423,7 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                     if (width <= 0 || width == (or - ol) + params.getMarginEnd()) {
                         return;
                     }
-                    Settings.System.putIntForUser(mContext.getContentResolver(),
-                            "pc_nav_width_px", width, android.os.UserHandle.USER_CURRENT);
+                    Settings.System.putInt(mContext.getContentResolver(), "pc_nav_width_px", width);
                 });
     }
 

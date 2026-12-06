@@ -378,8 +378,7 @@ public class TaskbarManagerImpl {
             }
         };
         mBaseContext.getContentResolver().registerContentObserver(
-                TaskbarActivityContext.URI_PC_STATUS_WIDTH, false, statusWidthObserver,
-                UserHandle.USER_ALL);
+                TaskbarActivityContext.URI_PC_STATUS_WIDTH, false, statusWidthObserver);
         cleanupTasks.addCloseable(getTaskbarUiThread(), () ->
                 mBaseContext.getContentResolver().unregisterContentObserver(statusWidthObserver));
 
