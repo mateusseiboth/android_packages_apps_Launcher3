@@ -100,12 +100,12 @@ class TaskbarNavLayoutter(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
                 .apply {
-                    // The single bar of a PC has the 3 buttons at the left end of the taskbar.
-                    gravity =
-                        (if (context.isSingleBar) Gravity.START else Gravity.END) or
-                            Gravity.CENTER_VERTICAL
-                    marginStart = if (context.isSingleBar) navMarginEnd else 0
-                    marginEnd = if (context.isSingleBar) 0 else navMarginEnd
+                    // The single bar of a PC has the 3 buttons at the left end of the taskbar,
+                    // unless it is the classic layout: they stay at the right end.
+                    val isAtStart = context.isSingleBar && !context.isClassicBar
+                    gravity = (if (isAtStart) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
+                    marginStart = if (isAtStart) navMarginEnd else 0
+                    marginEnd = if (isAtStart) 0 else navMarginEnd
                 }
 
         // Ensure order of buttons is correct
