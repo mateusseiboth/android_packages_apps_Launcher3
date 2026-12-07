@@ -415,6 +415,8 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                         mControllers.taskbarDragLayerController.getNavbarBackgroundAlpha(),
                         flags -> (flags & FLAG_ONLY_BACK_FOR_BOUNCER_VISIBLE) != 0));
             }
+        } else {
+            clearClassicNavWidth();
         }
         mFloatingRotationButton = new FloatingRotationButton(
                 mNavigationBarPanelContext,
@@ -1425,6 +1427,17 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                     }
                     Settings.System.putInt(mContext.getContentResolver(), "pc_nav_width_px", width);
                 });
+    }
+
+    /**
+     * With gesture navigation the classic layout has no buttons at the right end: the status area
+     * goes back to the screen's edge instead of staying where the buttons used to be.
+     */
+    private void clearClassicNavWidth() {
+        if (!mContext.isClassicBar()) {
+            return;
+        }
+        Settings.System.putInt(mContext.getContentResolver(), "pc_nav_width_px", 0);
     }
 
     private int getNavBarTranslationX(BubbleBarLocation location) {

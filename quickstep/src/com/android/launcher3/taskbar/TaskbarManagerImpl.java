@@ -375,10 +375,8 @@ public class TaskbarManagerImpl {
             public void onChange(boolean selfChange) {
                 mResources.forEach(resource -> {
                     var activity = resource.getTaskbar();
-                    if (activity != null && activity.isClassicBar()
-                            && activity.getClassicStatusWidthPx()
-                                    != TaskbarActivityContext.readClassicStatusWidthPx(activity)) {
-                        recreateTaskbarForDisplay(resource, 0, "pcStatusWidthChanged");
+                    if (activity != null) {
+                        activity.onClassicStatusWidthChanged();
                     }
                 });
             }

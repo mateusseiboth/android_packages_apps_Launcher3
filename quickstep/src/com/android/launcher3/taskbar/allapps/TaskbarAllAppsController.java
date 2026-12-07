@@ -285,6 +285,13 @@ public final class TaskbarAllAppsController {
                 dp.getDeviceProperties().getAvailableWidthPx(),
                 res.getDimensionPixelSize(R.dimen.taskbar_all_apps_sheet_max_width),
                 res.getDimensionPixelSize(R.dimen.taskbar_all_apps_sheet_screen_margin));
+        // The classic taskbar has the apps button at the left edge: the panel opens above it, like
+        // the Windows start menu, instead of at the center.
+        if (mControllers.taskbarActivityContext.isClassicBar()) {
+            lp.gravity = Gravity.BOTTOM | Gravity.START;
+            lp.setMarginStart(res.getDimensionPixelSize(R.dimen.taskbar_all_apps_sheet_bottom_margin));
+            return;
+        }
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
     }
 

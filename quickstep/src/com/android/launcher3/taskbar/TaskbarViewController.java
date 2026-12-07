@@ -356,6 +356,11 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
         mTaskbarView.addOnLayoutChangeListener(mTaskbarViewLayoutChangeListener);
     }
 
+    /** Classic layout: SystemUI's status area changed width, lay the icons out again. */
+    public void onClassicStatusWidthChanged() {
+        mTaskbarView.requestLayout();
+    }
+
     /**
      * Called whenever a new ui controller is set.
      */

@@ -323,7 +323,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final Handler mAutoHideHandler = new Handler(Looper.getMainLooper());
     private final Runnable mAutoHideRunnable = () -> setAutoHideRevealed(false);
     private final boolean mIsClassicBar;
-    private final int mClassicStatusWidthPx;
+    private int mClassicStatusWidthPx;
     private final boolean mIsNavBarKidsMode;
     private final boolean mIsTaskbarEnabled;
     private final boolean mIsNavbarHintEnabled;
@@ -1037,9 +1037,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     /** Returns whether taskbar should start align. */
     public boolean shouldStartAlignTaskbar() {
-        // The classic layout starts the icons at the left edge, whatever the profile says.
+        // The classic layout starts the icons at the left edge, whatever the profile or the
+        // navigation mode says (with gestures there are no buttons and the icons stay there).
         if (mIsClassicBar) {
-            return isThreeButtonNav();
+            return true;
         }
         // The single bar has the 3 buttons at the start, the icons stay centered.
         return isThreeButtonNav() && !mIsSingleBar
@@ -2702,6 +2703,19 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      */
     public int getClassicStatusWidthPx() {
         return mClassicStatusWidthPx;
+    }
+
+    /**
+     * Classic layout: SystemUI's status area changed width. The icons are laid out again around
+     * it; recreating the taskbar for every change made the whole bar flicker.
+     */
+    public void onClassicStatusWidthChanged() {
+        int width = readClassicStatusWidthPx(this);
+        if (!mIsClassicBar || width == mClassicStatusWidthPx) {
+            return;
+        }
+        mClassicStatusWidthPx = width;
+        mControllers.taskbarViewController.onClassicStatusWidthChanged();
     }
 
     static int readClassicStatusWidthPx(Context context) {

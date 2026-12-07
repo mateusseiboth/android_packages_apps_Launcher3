@@ -106,7 +106,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             context.getColorStateList(R.color.taskbar_all_apps_pill_background_tint)
         // The style draws the icon at an app icon's size; the pill's glyph is smaller.
         setIconSize(pill.iconSizePx)
-        setIconDrawable(resources.getDrawable(R.drawable.ic_taskbar_all_apps_pill, null))
+        // The classic layout's start menu button has its own icon (tinted with the theme's color).
+        val iconRes =
+            if (activityContext.isClassicBar) R.drawable.ic_taskbar_all_apps_start
+            else R.drawable.ic_taskbar_all_apps_pill
+        setIconDrawable(resources.getDrawable(iconRes, null))
         setPadding(
             pill.horizontalPaddingPx,
             pill.verticalPaddingPx,
