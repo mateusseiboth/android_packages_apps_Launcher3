@@ -257,6 +257,14 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
     }
 
     @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent ev) {
+        if (ev.isFromSource(android.view.InputDevice.SOURCE_CLASS_POINTER)) {
+            mControllerCallbacks.onDispatchHoverEvent(ev);
+        }
+        return super.dispatchGenericMotionEvent(ev);
+    }
+
+    @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         TestLogging.recordMotionEvent(TestProtocol.SEQUENCE_MAIN, "Touch event", ev);
         mControllerCallbacks.onDispatchTouchEvent(ev);

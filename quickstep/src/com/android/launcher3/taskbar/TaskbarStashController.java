@@ -596,6 +596,10 @@ public class TaskbarStashController implements TaskbarControllers.LoggableTaskba
      * @see android.view.WindowInsets.Type#systemBars()
      */
     public int getContentHeightToReportToApps() {
+        if (mActivity.isAutoHide()) {
+            // Auto hide (Settings.Secure pc_bar_autohide): the taskbar draws over the apps.
+            return 0;
+        }
         boolean isTransient = mActivity.isTransientTaskbar();
         if (mActivity.isUserSetupComplete() && (mActivity.isPhoneGestureNavMode() || isTransient)) {
             return getStashedHeight();

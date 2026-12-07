@@ -387,8 +387,14 @@ public class TaskbarDragLayerController implements TaskbarControllers.LoggableTa
             mControllers.taskbarInsetsController.drawDebugTouchableRegionBounds(canvas);
         }
 
+        /** Handles a hover (mouse) event before it is dispatched to the rest of TaskbarDragLayer. */
+        public void onDispatchHoverEvent(MotionEvent ev) {
+            mActivity.onAutoHideHover(ev);
+        }
+
         /** Handles any touch event before it is dispatched to the rest of TaskbarDragLayer. */
         public void onDispatchTouchEvent(MotionEvent ev) {
+            mActivity.onAutoHideTouch(ev);
             if (mActivity.isThreeButtonNav() && ev.getAction() == MotionEvent.ACTION_OUTSIDE
                     && mControllers.uiController.isAnimatingToHotseat()) {
                 // When touching during animation to home, jump to the end so Hotseat can handle

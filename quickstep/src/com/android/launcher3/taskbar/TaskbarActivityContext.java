@@ -75,7 +75,9 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
+import android.os.Handler;
 import android.os.IRemoteCallback;
+import android.os.Looper;
 import android.os.Process;
 import android.os.Trace;
 import android.provider.Settings;
@@ -84,6 +86,7 @@ import android.util.Log;
 import android.util.Pair;
 import android.view.DisplayCutout;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
 import android.view.WindowInsets;
@@ -240,6 +243,13 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private static final String IME_DRAWS_IME_NAV_BAR_RES_NAME = "config_imeDrawsImeNavBar";
 
     static final Uri URI_PC_SINGLE_BAR = Secure.getUriFor("pc_single_bar");
+    /** Auto hide of the PC's bars: the taskbar shows when the pointer reaches the screen edge. */
+    static final Uri URI_PC_BAR_AUTOHIDE = Secure.getUriFor("pc_bar_autohide");
+    // Settings.System, read by SystemUI: 1 while the taskbar is shown over the apps (auto hide).
+    private static final String PC_BAR_REVEALED = "pc_bar_revealed";
+    private static final float AUTOHIDE_EDGE_DP = 4f;
+    private static final long AUTOHIDE_HOVER_DELAY_MS = 600;
+    private static final long AUTOHIDE_TOUCH_DELAY_MS = 4000;
     static final Uri URI_PC_STATUS_WIDTH = Secure.getUriFor("pc_status_width_px");
     static final Uri URI_PC_CLASSIC_BAR = Secure.getUriFor("pc_classic_bar");
     private static final Uri URI_USER_SETUP_COMPLETE = Secure.getUriFor(Secure.USER_SETUP_COMPLETE);
@@ -308,6 +318,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final boolean mIsSafeModeEnabled;
     private final boolean mIsUserSetupComplete;
     private final boolean mIsSingleBar;
+    private final boolean mIsAutoHide;
+    private boolean mAutoHideRevealed;
+    private final Handler mAutoHideHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mAutoHideRunnable = () -> setAutoHideRevealed(false);
     private final boolean mIsClassicBar;
     private final int mClassicStatusWidthPx;
     private final boolean mIsNavBarKidsMode;
@@ -376,6 +390,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         SettingsCache settingsCache = SettingsCache.INSTANCE.get(this);
         mIsUserSetupComplete = settingsCache.getValue(URI_USER_SETUP_COMPLETE);
         mIsSingleBar = settingsCache.getValue(URI_PC_SINGLE_BAR);
+        mIsAutoHide = isPrimaryDisplay && settingsCache.getValue(URI_PC_BAR_AUTOHIDE);
         mIsClassicBar = mIsSingleBar && settingsCache.getValue(URI_PC_CLASSIC_BAR);
         mClassicStatusWidthPx = mIsClassicBar ? readClassicStatusWidthPx(this) : 0;
         mIsNavBarKidsMode = settingsCache.getValue(URI_NAV_BAR_KIDS_MODE);
@@ -671,6 +686,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         mImeDrawsImeNavBar = getBoolByName(IME_DRAWS_IME_NAV_BAR_RES_NAME, getResources(), false)
                 && isPrimaryDisplay();
         mLastRequestedNonFullscreenSize = getDefaultTaskbarWindowSize();
+        if (mIsAutoHide) {
+            // Starts hidden: SystemUI's half of the single bar follows this value.
+            Settings.System.putInt(getContentResolver(), PC_BAR_REVEALED, 0);
+        }
         mWindowLayoutParams = createAllWindowParams();
         mLastUpdatedLayoutParams = new WindowManager.LayoutParams();
 
@@ -906,7 +925,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         }
         WindowManager.LayoutParams windowLayoutParams = new WindowManager.LayoutParams(
                 MATCH_PARENT,
-                mLastRequestedNonFullscreenSize,
+                getAutoHideWindowSize(mLastRequestedNonFullscreenSize),
                 type,
                 windowFlags,
                 PixelFormat.TRANSLUCENT);
@@ -1307,6 +1326,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
         onViewDestroyed();
         removeTaskbarSnapshot();
         mIsDestroyed = true;
@@ -1652,10 +1672,11 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                 && mDeviceProfile.getDeviceProperties().getCanNavBarMove()
                 && (mDeviceProfile.getDeviceProperties().isLandscape() !=
                         mDeviceProfile.getDeviceProperties().isDefaultLandscape());
-        if ((landscapePhoneButtonNav ? mWindowLayoutParams.width : mWindowLayoutParams.height)
-                == size || mIsDestroyed) {
+        if (!mIsAutoHide && (landscapePhoneButtonNav ? mWindowLayoutParams.width
+                : mWindowLayoutParams.height) == size || mIsDestroyed) {
             return;
         }
+        boolean isFullscreenRequest = size == MATCH_PARENT;
         if (size == MATCH_PARENT) {
             size = mDeviceProfile.getDeviceProperties().getHeightPx();
         } else {
@@ -1667,6 +1688,14 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                 // completed. For example, this could happen when dragging from the gesture region,
                 // as the drag will cancel the gesture and reset launcher's state, which in turn
                 // normally would reset the taskbar window height as well.
+                return;
+            }
+        }
+        if (mIsAutoHide) {
+            if (!isFullscreenRequest) {
+                size = getAutoHideWindowSize(size);
+            }
+            if (mWindowLayoutParams.height == size) {
                 return;
             }
         }
@@ -2576,6 +2605,84 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      * Whether a PC's single bar layout is on (Settings.Secure pc_single_bar): the 3 navigation
      * buttons at the left end of the taskbar, SystemUI's status bar contents at its right end.
      */
+    public boolean isAutoHide() {
+        return mIsAutoHide;
+    }
+
+    /**
+     * Auto hide of the bars (Settings.Secure pc_bar_autohide): the taskbar reserves no space, and
+     * while hidden its window is only a strip at the screen's bottom edge. The pointer reaching it
+     * (or a touch on it) shows the taskbar over the apps. It hides when the pointer leaves, or a
+     * few seconds after a touch, unless something of the taskbar is open.
+     */
+    private int getAutoHideWindowSize(int size) {
+        if (!mIsAutoHide || mAutoHideRevealed) {
+            return size;
+        }
+        return Math.max(2, Math.round(AUTOHIDE_EDGE_DP * getResources().getDisplayMetrics().density));
+    }
+
+    private void setAutoHideRevealed(boolean revealed) {
+        if (!mIsAutoHide || mIsDestroyed || revealed == mAutoHideRevealed) {
+            return;
+        }
+        if (!revealed && (isTaskbarWindowFullscreen()
+                || mControllers.taskbarAutohideSuspendController.isSuspended())) {
+            // A popup, a drag or the app list is open: ask again later.
+            mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+            mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_TOUCH_DELAY_MS);
+            return;
+        }
+        mAutoHideRevealed = revealed;
+        Settings.System.putInt(getContentResolver(), PC_BAR_REVEALED, revealed ? 1 : 0);
+        setTaskbarWindowSize(mLastRequestedNonFullscreenSize);
+    }
+
+    /** Hover events of the taskbar window, from {@link TaskbarDragLayer}. */
+    void onAutoHideHover(MotionEvent ev) {
+        if (!mIsAutoHide) {
+            return;
+        }
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_HOVER_ENTER:
+            case MotionEvent.ACTION_HOVER_MOVE:
+                mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+                setAutoHideRevealed(true);
+                break;
+            case MotionEvent.ACTION_HOVER_EXIT:
+                // Moving onto an icon also exits the drag layer: only leaving the window counts.
+                if (ev.getY() >= 0 && ev.getY() < mDragLayer.getHeight()
+                        && ev.getX() >= 0 && ev.getX() < mDragLayer.getWidth()) {
+                    break;
+                }
+                mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+                mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_HOVER_DELAY_MS);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Touch events of the taskbar window, from {@link TaskbarDragLayer}. */
+    void onAutoHideTouch(MotionEvent ev) {
+        if (!mIsAutoHide) {
+            return;
+        }
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                setAutoHideRevealed(true);
+                mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+                mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_TOUCH_DELAY_MS);
+                break;
+            case MotionEvent.ACTION_OUTSIDE:
+                mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+                mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_HOVER_DELAY_MS);
+                break;
+            default:
+                break;
+        }
+    }
+
     public boolean isSingleBar() {
         return mIsSingleBar;
     }
