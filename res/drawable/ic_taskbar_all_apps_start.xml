@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Start menu button of the classic taskbar: three dots and a magnifier (icone-pontos-busca.svg).
-     Black here, the button tints it with the theme's icon color. -->
+     The drawing spans 4.9..18.3 of the 24 viewport, so a group scales it up to fill the pill like the
+     stock search icon did. Black here, the button tints it with the theme's icon color. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportHeight="24"
     android:viewportWidth="24">
+    <group
+        android:pivotX="11.6"
+        android:pivotY="11.6"
+        android:scaleX="1.45"
+        android:scaleY="1.45"
+        android:translateX="0.4"
+        android:translateY="0.4">
     <path
         android:fillColor="#FF000000"
         android:pathData="M7,4.9a2.1,2.1 0,1 0,0 4.2a2.1,2.1 0,1 0,0 -4.2zM13,4.9a2.1,2.1 0,1 0,0 4.2a2.1,2.1 0,1 0,0 -4.2zM7,10.9a2.1,2.1 0,1 0,0 4.2a2.1,2.1 0,1 0,0 -4.2z" />
@@ -14,4 +22,5 @@
         android:strokeColor="#FF000000"
         android:strokeLineCap="round"
         android:strokeWidth="1.7" />
+    </group>
 </vector>
