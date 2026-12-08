@@ -227,8 +227,13 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
                     }
                 val toRect =
                     TEMP_TO_RECTF.apply {
+                        // Same per-axis scale as the frame in [updateLayout], so the live window
+                        // lands exactly on its frame when the tile is not the screen's aspect.
                         set(currentTaskBounds)
-                        scale(widthScale)
+                        left *= widthScale
+                        right *= widthScale
+                        top *= heightScale
+                        bottom *= heightScale
                         offset(
                             lastComputedTaskSize.left.toFloat(),
                             lastComputedTaskSize.top.toFloat(),
@@ -363,7 +368,7 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
             tasks.map { task ->
                 val taskContentView = taskContentViewPool.view
                 contentView.addView(taskContentView, backgroundViewIndex + 1)
-                val snapshotView = findViewById<TaskThumbnailView>(R.id.snapshot)
+                val snapshotView = taskContentView.findViewById<TaskThumbnailView>(R.id.snapshot)
                 taskContentView.setOnClickListener {
                     launchTaskWithDesktopController(animated = true, task.key.id)
                 }
