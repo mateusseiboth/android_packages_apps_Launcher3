@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 import com.android.launcher3.Flags;
 import com.android.launcher3.automation.AutomationRepository;
 import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.homescreenfiles.DesktopTrashIcon;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtilsKt;
 import com.android.launcher3.icons.BitmapInfo;
 import com.android.launcher3.icons.BitmapInfo.DrawableCreationFlags;
@@ -359,6 +360,11 @@ public abstract class ItemInfoWithIcon extends ItemInfo {
     }
 
     public FastBitmapDrawable newIcon(Context context, @DrawableCreationFlags int creationFlags) {
+        if (DesktopTrashIcon.isTrash(this)) {
+            FastBitmapDrawable trash = DesktopTrashIcon.newIcon(context, creationFlags);
+            trash.setDisabled(isDisabled());
+            return trash;
+        }
         ThemeManager themeManager = ThemeManager.INSTANCE.get(context);
         IconShape iconShape = null;
         if (HomeScreenFilesUtilsKt.isFileSystemFileItem(this)) {
