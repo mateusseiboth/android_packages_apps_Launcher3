@@ -15,6 +15,8 @@
  */
 package com.android.quickstep.util
 
+import android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM
+import com.android.launcher3.statehandlers.DesktopVisibilityController.Companion.INACTIVE_DESK_ID
 import com.android.quickstep.views.TaskViewType
 import com.android.systemui.shared.recents.model.Task
 import java.util.Objects
@@ -28,6 +30,14 @@ class DesktopTask(val deskId: Int, desktopDisplayId: Int, tasks: List<Task>) :
     GroupTask(tasks, desktopDisplayId, TaskViewType.DESKTOP) {
 
     override fun copy() = DesktopTask(deskId, displayId, tasks)
+
+    /**
+     * Returns whether [task] is a window of the desk. Overview also lists a display's full screen
+     * apps among the windows of its desk (or of a desk made only for Overview, [INACTIVE_DESK_ID]),
+     * and those open and close as full screen apps.
+     */
+    fun isOnDesk(task: Task) =
+        deskId != INACTIVE_DESK_ID && task.key.windowingMode == WINDOWING_MODE_FREEFORM
 
     override fun toString() = "type=$taskViewType deskId=$deskId displayId=$displayId tasks=$tasks"
 

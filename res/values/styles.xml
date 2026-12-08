@@ -83,7 +83,9 @@
         <item name="workspaceSurfaceColor">@color/workspace_surface_color</item>
         <item name="dropTargetHoverTextColor">@color/drop_target_hover_text_color_light</item>
         <item name="dropTargetHoverButtonColor">@color/drop_target_hover_button_color_light</item>
-        <item name="overviewScrimColorFallback">@color/overview_scrim</item>
+        <!-- Without blur Overview dims the wallpaper instead of covering it, so the windows sit
+             on the desktop's own background. -->
+        <item name="overviewScrimColorFallback">#73000000</item>
         <item name="overviewScrimForegroundPrimaryBlur">@color/overview_scrim_foreground_primary</item>
         <item name="overviewScrimForegroundSecondaryBlur">@color/overview_scrim_foreground_secondary</item>
         <item name="overviewScrimColorBlur">#80FFFFFF</item>
@@ -150,7 +152,7 @@
         <item name="isMainColorDark">true</item>
         <item name="loadingIconColor">#99FFFFFF</item>
         <item name="iconOnlyShortcutColor">#B3FFFFFF</item>
-        <item name="overviewScrimColorFallback">@color/overview_scrim_dark</item>
+        <item name="overviewScrimColorFallback">#99000000</item>
         <item name="overviewScrimForegroundPrimaryBlur">@color/overview_scrim_foreground_primary_dark</item>
         <item name="overviewScrimForegroundSecondaryBlur">@color/overview_scrim_foreground_secondary_dark</item>
         <item name="overviewScrimColorBlur">#80000000</item>

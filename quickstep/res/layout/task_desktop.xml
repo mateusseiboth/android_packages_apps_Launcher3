@@ -24,7 +24,7 @@
     android:focusable="true"
     android:clipChildren="false"
     launcher:focusBorderColor="@color/materialColorOutline"
-    launcher:hoverBorderColor="@color/materialColorPrimary">
+    launcher:hoverBorderColor="@android:color/transparent">
 
     <include
         android:id="@+id/icon"

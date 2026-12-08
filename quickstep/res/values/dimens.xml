@@ -91,22 +91,24 @@
     <!--  The size of the text fading horizontally -->
     <dimen name="task_thumbnail_icon_menu_text_fading_size">20dp</dimen>
     <!--  The size of the task thumbnail header  -->
-    <dimen name="task_thumbnail_header_padding_top_bottom">6dp</dimen>
-    <dimen name="task_thumbnail_header_padding_start_end">12dp</dimen>
-    <dimen name="task_thumbnail_header_margin_between_views">8dp</dimen>
-    <dimen name="task_thumbnail_header_icon_size">18dp</dimen>
-    <dimen name="task_header_close_button_size">20dp</dimen>
+    <dimen name="task_thumbnail_header_padding_top_bottom">4dp</dimen>
+    <dimen name="task_thumbnail_header_padding_start_end">10dp</dimen>
+    <dimen name="task_thumbnail_header_margin_between_views">6dp</dimen>
+    <dimen name="task_thumbnail_header_icon_size">40dp</dimen>
+    <dimen name="task_header_close_button_size">28dp</dimen>
     <dimen name="task_thumbnail_header_close_button_hit_rect_size">48dp</dimen>
     <dimen name="task_thumbnail_header_round_corner_radius">
         @dimen/desktop_windowing_freeform_rounded_corner_radius</dimen>
+    <!-- The margin of the desk's Clear all from the screen's top right corner in Overview -->
+    <dimen name="overview_desk_margin">16dp</dimen>
     <!-- The size for non-overlapping layout in desktop tile -->
-    <dimen name="desktop_vertical_padding_between_tasks">24dp</dimen>
-    <dimen name="desktop_horizontal_padding_between_tasks">24dp</dimen>
-    <dimen name="desktop_top_bottom_margin_one_row">72dp</dimen>
-    <dimen name="desktop_left_right_margin_one_row">72dp</dimen>
+    <dimen name="desktop_vertical_padding_between_tasks">64dp</dimen>
+    <dimen name="desktop_horizontal_padding_between_tasks">32dp</dimen>
+    <dimen name="desktop_top_bottom_margin_one_row">80dp</dimen>
+    <dimen name="desktop_left_right_margin_one_row">48dp</dimen>
     <dimen name="desktop_top_margin_multi_rows">72dp</dimen>
-    <dimen name="desktop_bottom_margin_multi_rows">24dp</dimen>
-    <dimen name="desktop_left_right_margin_multi_rows">24dp</dimen>
+    <dimen name="desktop_bottom_margin_multi_rows">72dp</dimen>
+    <dimen name="desktop_left_right_margin_multi_rows">48dp</dimen>
     <dimen name="desktop_min_task_width">72dp</dimen>
     <dimen name="task_hover_focus_border_width">3dp</dimen>
     <dimen name="task_hover_focus_offset_size">2dp</dimen>

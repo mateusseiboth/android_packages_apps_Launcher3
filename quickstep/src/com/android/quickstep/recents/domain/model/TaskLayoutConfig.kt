@@ -36,6 +36,12 @@ sealed interface TaskLayoutConfig {
      * @property verticalPaddingBetweenTasks Scaled vertical padding between tasks.
      * @property minTaskWidth Scaled minimum task width in the desktop exploded view layout.
      * @property maxRows Maximum rows in the desktop exploded view layout.
+     * @property maxTaskScale Largest scale a window gets in the layout, against its own bounds. 1
+     *   keeps a small window from being blown up past its size on the desktop.
+     * @property keepDesktopArrangement Lays the windows out as they are on the desktop: rows taken
+     *   from top to bottom and each row from left to right, larger windows kept larger (heights by
+     *   the square root of their ratio to the tallest), each row centered. Off, every window gets
+     *   the row height in the order given.
      */
     data class DesktopLayoutConfig(
         val desktopBounds: Rect,
@@ -48,5 +54,7 @@ sealed interface TaskLayoutConfig {
         val verticalPaddingBetweenTasks: Int,
         val minTaskWidth: Int,
         val maxRows: Int,
+        val maxTaskScale: Float = Float.MAX_VALUE,
+        val keepDesktopArrangement: Boolean = false,
     ) : TaskLayoutConfig
 }

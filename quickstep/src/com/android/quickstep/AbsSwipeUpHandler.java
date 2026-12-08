@@ -1032,12 +1032,13 @@ public abstract class AbsSwipeUpHandler<
     }
 
     /**
-     * The three finger swipe up from the desktop spreads the windows out with the fingers. The
-     * release then finishes or reverses it (RecentsViewUtils#onPrepareGestureEndAnimation).
+     * A swipe up from the desktop, or from a full screen app (Overview shows it among the desk's
+     * windows), spreads the windows out with the fingers: the desk fills the screen in Overview, so
+     * the spreading is the whole motion. The release then finishes or reverses it
+     * (RecentsViewUtils#onPrepareGestureEndAnimation).
      */
     private void updateDeskExplodeProgress() {
         if (mRecentsView == null || !isGestureOngoing()
-                || !mGestureState.isThreeFingerTrackpadGesture()
                 || !(mRecentsView.getRunningTaskView() instanceof DesktopTaskView)) {
             return;
         }

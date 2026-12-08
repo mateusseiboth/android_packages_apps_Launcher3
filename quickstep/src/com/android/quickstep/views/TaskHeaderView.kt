@@ -20,6 +20,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.TouchDelegate
+import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -38,10 +39,17 @@ class TaskHeaderView @JvmOverloads constructor(context: Context, attrs: Attribut
 
     var closeButtonAccessibilityAction: AccessibilityAction? = null
 
+    // Whether the window under this header is hovered or focused.
+    private var isWindowHighlighted = false
+
     override fun onFinishInflate() {
         super.onFinishInflate()
-        // Post to ensure the button has been laid out and has its dimensions.
-        headerCloseButton.post {
+        // The close button keeps the title and itself shown while it has the keyboard focus.
+        headerCloseButton.setOnFocusChangeListener { _, _ -> applyHighlight(animate = true) }
+        setHighlighted(highlighted = false, animate = false)
+        // Set again on every layout: the header is reused for windows of other sizes, so the
+        // close button moves with the window's right edge.
+        headerCloseButton.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val delegateArea = Rect()
             headerCloseButton.getHitRect(delegateArea)
 
@@ -76,6 +84,31 @@ class TaskHeaderView @JvmOverloads constructor(context: Context, attrs: Attribut
         }
     }
 
+    /**
+     * Shows the title and the close button while the window is hovered or focused, and hides them
+     * otherwise.
+     */
+    fun setHighlighted(highlighted: Boolean, animate: Boolean = true) {
+        isWindowHighlighted = highlighted
+        applyHighlight(animate)
+    }
+
+    private fun applyHighlight(animate: Boolean) {
+        val isShown = isWindowHighlighted || headerCloseButton.isFocused
+        // Hidden, it takes no touch either, so a tap near the corner opens the window.
+        headerCloseButton.isEnabled = isShown
+        headerCloseButton.isClickable = isShown
+        val targetAlpha = if (isShown) 1f else 0f
+        listOf<View>(headerTitleView, headerCloseButton).forEach { view ->
+            view.animate().cancel()
+            if (animate) {
+                view.animate().alpha(targetAlpha).setDuration(HIGHLIGHT_DURATION_MS)
+            } else {
+                view.alpha = targetAlpha
+            }
+        }
+    }
+
     fun getSupportedAccessibilityActions(): List<AccessibilityAction> =
         listOfNotNull(closeButtonAccessibilityAction)
 
@@ -92,10 +125,13 @@ class TaskHeaderView @JvmOverloads constructor(context: Context, attrs: Attribut
         headerTitleView.text = header.title
         headerIconView.setImageDrawable(header.icon)
         headerCloseButton.setOnClickListener(header.clickCloseListener)
+        // setOnClickListener makes the button clickable again; keep it as the highlight left it.
+        headerCloseButton.isClickable = headerCloseButton.isEnabled
     }
 
     companion object {
         const val TAG = "TaskHeaderView"
+        private const val HIGHLIGHT_DURATION_MS = 150L
 
         private fun createCloseButtonAccessibilityAction(
             context: Context,

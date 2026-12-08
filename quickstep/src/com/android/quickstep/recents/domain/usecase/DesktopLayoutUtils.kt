@@ -74,6 +74,16 @@ object DesktopLayoutUtils {
         return Rect().apply { Gravity.apply(Gravity.CENTER, size, size, desktopBounds, this) }
     }
 
+    /**
+     * Returns the height of the tallest task at [maxTaskScale] of its own size, or
+     * [Int.MAX_VALUE] when there is no task or no limit.
+     */
+    fun getMaxTaskHeightAtScale(taskBounds: List<Rect>, maxTaskScale: Float): Int {
+        val tallest = taskBounds.maxOfOrNull { it.height() } ?: return Int.MAX_VALUE
+        // Float.toInt() saturates, so an unlimited scale gives Int.MAX_VALUE.
+        return (tallest * maxTaskScale).toInt().coerceAtLeast(1)
+    }
+
     /** Calculates the maximum possible height for a task window in the desktop tile in Overview. */
     fun getMaxTaskHeight(effectiveLayoutBounds: Rect) = effectiveLayoutBounds.height()
 

@@ -61,6 +61,27 @@ recents list reports on its own (Shell lists it before the desk knows it) is fol
 its display when the list is built (`RecentTasksList`), and a running window of the desk never gets a
 stub card of its own beside the Desktop (`RecentsViewUtils.getRunningTaskViewFromGroupTaskInfo`).
 
+Overview shows the windows the way GNOME's activities overview does: no cards, every window of the
+display laid out together on the screen above the taskbar, on the wallpaper blurred where the GPU
+supports window blur and dimmed with a plain scrim where it does not (`overviewScrimColorFallback`).
+The desk in Overview is the screen itself (`BaseContainerInterface.calculateLargeTileSize`), with no
+frame and no "Desktop" chip. Full screen apps are listed among the windows of the display's active
+desk, or of a desk made only for Overview when the display has none
+(`RecentsViewUtils.foldFullscreenTasksIntoDesks`, `DesktopTask.isOnDesk`); a click opens them as full
+screen apps, and closing the desk closes them too. The windows keep the desktop's arrangement
+(`DesktopLayoutConfig.keepDesktopArrangement`): rows from top to bottom, each row left to right as on
+the desktop, a larger window stays larger, and none is shown larger than it is on the screen
+(`maxTaskScale`). Each window has its app icon as a badge on its bottom edge; the title under it and
+the close button at its top right corner show while the window is hovered or focused
+(`TaskHeaderView.setHighlighted`). Clear all sits at the top right corner of the screen. Any swipe up
+into Overview from the desktop or a full screen app spreads the windows with the fingers. Other desks
+stay off screen, beside this one.
+
+The arrow keys move the focus between the windows of the desk, as in a grid
+(`DesktopTaskView.moveWindowFocus`); Down, or any arrow when the desk is the only card, enters the
+desk; past the last window Left and Right go on to the next card. Enter opens the focused window and
+Delete closes it, the focus moving to the window beside it.
+
 ## Linux apps
 
 The Linux apps of the containers (PcTerminal and PcWayland, `packages/apps/PcWayland`) show as apps of

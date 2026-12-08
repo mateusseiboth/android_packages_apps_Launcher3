@@ -19,6 +19,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
+import android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Matrix
@@ -29,10 +30,16 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.util.FloatProperty
 import android.util.Log
+import android.util.TypedValue
+import android.view.ContextThemeWrapper
 import android.view.Display.INVALID_DISPLAY
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.ancestors
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.android.internal.jank.Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_RECENTS
@@ -44,6 +51,7 @@ import com.android.launcher3.testing.shared.TestProtocol
 import com.android.launcher3.util.KFloatProperty
 import com.android.launcher3.util.RunnableList
 import com.android.launcher3.util.SplitConfigurationOptions
+import com.android.launcher3.util.Themes
 import com.android.launcher3.util.TransformingTouchDelegate
 import com.android.launcher3.util.ViewPool
 import com.android.launcher3.util.rects.lerpRect
@@ -65,7 +73,10 @@ import com.android.quickstep.task.thumbnail.TaskThumbnailView
 import com.android.quickstep.util.DesktopTask
 import com.android.quickstep.util.RecentsOrientedState
 import com.android.quickstep.util.getRemoteTargetHandle
+import com.android.systemui.shared.recents.model.Task
+import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.InteractionJankMonitorWrapper
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** TaskView that contains all tasks that are part of the desktop. */
@@ -107,6 +118,7 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
     private lateinit var iconTouchDelegate: TransformingTouchDelegate
     private lateinit var contentView: DesktopTaskContentView
     private lateinit var backgroundView: View
+    private lateinit var clearAllButton: Button
 
     /**
      * Controls the gradual transition from the default positions to the organized non-overlapping
@@ -116,6 +128,10 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         set(value) {
             field = value
             positionTaskWindows()
+            if (::clearAllButton.isInitialized) {
+                clearAllButton.alpha = value
+                clearAllButton.isInvisible = value <= 0f
+            }
         }
 
     /**
@@ -153,12 +169,37 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         super.onFinishInflate()
         contentView =
             findViewById<DesktopTaskContentView>(R.id.desktop_content).apply {
-                cornerRadius = contentViewFullscreenParams.currentCornerRadius
+                // The desk is the screen itself in Overview: square edges, no card behind the
+                // windows, which sit on Overview's background (the blurred or dimmed wallpaper).
+                cornerRadius = 0f
                 backgroundView = findViewById(R.id.background)
-                backgroundView.setBackgroundColor(
-                    resources.getColor(android.R.color.system_neutral2_300, context.theme)
-                )
+                backgroundView.background = null
             }
+        val clearAllMargin = resources.getDimensionPixelSize(R.dimen.overview_desk_margin)
+        val clearAllParams =
+            LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        clearAllParams.gravity = Gravity.TOP or Gravity.END
+        clearAllParams.topMargin = clearAllMargin
+        clearAllParams.marginEnd = clearAllMargin
+        clearAllButton = createClearAllButton()
+        addView(clearAllButton, clearAllParams)
+    }
+
+    /**
+     * Clear all at the top right corner of the desk, which fills the screen, instead of the one
+     * after the last card, which a full screen desk pushes off screen.
+     */
+    private fun createClearAllButton(): Button {
+        val buttonStyle = TypedValue()
+        context.theme.resolveAttribute(R.attr.overviewActionButtonStyle, buttonStyle, true)
+        // No default button style, as for the Clear all of the cards: the overlay styles it.
+        return Button(ContextThemeWrapper(context, buttonStyle.resourceId), null, 0, 0).apply {
+            setText(R.string.recents_clear_all)
+            background = Themes.getAttrDrawable(context, R.attr.addDesktopButtonBackgroundDrawable)
+            setOnClickListener { recentsView?.dismissAllTasks() }
+            alpha = 0f
+            isInvisible = true
+        }
     }
 
     private fun positionTaskWindows(updateLayout: Boolean = false) {
@@ -360,6 +401,8 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
                     ),
                 )
                 setText(resources.getText(R.string.recent_task_desktop))
+                // No "Desktop" chip: the desk fills the screen and needs no label.
+                flexSplitAlpha = 0f
             }
         iconTouchDelegate = TransformingTouchDelegate(iconView)
 
@@ -367,11 +410,11 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         taskContainers =
             tasks.map { task ->
                 val taskContentView = taskContentViewPool.view
+                // The icon badge and the title draw past the window's bottom edge.
+                taskContentView.clipChildren = false
                 contentView.addView(taskContentView, backgroundViewIndex + 1)
                 val snapshotView = taskContentView.findViewById<TaskThumbnailView>(R.id.snapshot)
-                taskContentView.setOnClickListener {
-                    launchTaskWithDesktopController(animated = true, task.key.id)
-                }
+                taskContentView.setOnClickListener { launchWindow(task) }
                 // Desktop tasks should have their own accessibility nodes so specific
                 // actions can be performed on them.
                 taskContentView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -441,6 +484,22 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         taskIdToReorderToFront: Int? = null,
     ): RunnableList? {
         val recentsView = recentsView ?: return null
+        // A full screen app shown among the windows is not on the desk, and Shell would refuse
+        // to bring it to the front of the desk: it opens as a full screen app.
+        val fullscreenTask =
+            desktopTask?.let { desk ->
+                desk.tasks.firstOrNull {
+                    it.key.id == taskIdToReorderToFront && !desk.isOnDesk(it)
+                }
+            }
+        if (fullscreenTask != null) {
+            return launchFullscreenTask(fullscreenTask)
+        }
+        if (deskId == DesktopVisibilityController.INACTIVE_DESK_ID) {
+            // A desk made only for Overview has no desk to open: its background goes home.
+            recentsView.startHome()
+            return null
+        }
         TestLogging.recordEvent(
             TestProtocol.SEQUENCE_MAIN,
             "launchDesktopFromRecents",
@@ -485,6 +544,31 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
 
     override fun launchAsStaticTile() = launchTaskWithDesktopController(animated = true)
 
+    /** Opens a window of Overview: on its desk, or as a full screen app if it is one. */
+    private fun launchWindow(task: Task) {
+        launchTaskWithDesktopController(animated = true, task.key.id)
+    }
+
+    /** Opens [task], a full screen app shown among the desk's windows, as in [launchAsStaticTile]. */
+    private fun launchFullscreenTask(task: Task): RunnableList? {
+        val recentsView = recentsView ?: return null
+        val opts =
+            container.getActivityLaunchOptions(this, null).apply {
+                options.launchDisplayId = task.key.displayId
+                options.launchWindowingMode = WINDOWING_MODE_FULLSCREEN
+            }
+        if (!ActivityManagerWrapper.getInstance().startActivityFromRecents(task.key, opts.options)) {
+            Log.d(TAG, "launchFullscreenTask - failed to launch task: ${task.key.id}")
+            return null
+        }
+        if (recentsView.runningTaskViewId != -1 && recentsView.mRecentsAnimationController != null) {
+            recentsView.onTaskLaunchedInLiveTileMode()
+            return RunnableList().also { recentsView.addSideTaskLaunchCallback(it) }
+        }
+        recentsView.addSideTaskLaunchCallback(opts.onEndCallback)
+        return opts.onEndCallback
+    }
+
     override fun launchWithoutAnimation(
         isQuickSwitch: Boolean,
         callback: (launched: Boolean) -> Unit,
@@ -508,7 +592,7 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
     override fun updateFullscreenParams() {
         super.updateFullscreenParams()
         updateFullscreenParams(contentViewFullscreenParams)
-        contentView.cornerRadius = contentViewFullscreenParams.currentCornerRadius
+        contentView.cornerRadius = 0f
     }
 
     override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
@@ -539,6 +623,77 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
             .forEach { taskContentView ->
                 taskContentView.addFocusables(views, direction, focusableMode)
             }
+
+        // 4. Clear all, at the top right corner.
+        if (clearAllButton.isVisible) {
+            clearAllButton.addFocusables(views, direction, focusableMode)
+        }
+    }
+
+    /** Returns whether [focused] is one of this desk's windows or inside one (its close button). */
+    fun isWindowFocused(focused: View) = findFocusedWindow(focused) != null
+
+    /**
+     * Moves the keyboard focus to the nearest window of this desk in [direction] (one of
+     * [View.FOCUS_LEFT], [View.FOCUS_RIGHT], [View.FOCUS_UP], [View.FOCUS_DOWN]), as in a grid.
+     * With the desk itself focused, Down, or any arrow when [enterWithAnyArrow], focuses its first
+     * window. Returns false when no window lies that way, so Overview moves between cards as before.
+     */
+    fun moveWindowFocus(focused: View, direction: Int, enterWithAnyArrow: Boolean): Boolean {
+        val windows = taskContainers.map { it.taskContentView }.filter { it.isFocusable }
+        val current = findFocusedWindow(focused)
+        val canEnter = enterWithAnyArrow || direction == FOCUS_DOWN
+        val target =
+            when {
+                current != null -> findWindowInDirection(current, windows, direction)
+                canEnter -> windows.minWithOrNull(compareBy({ it.top }, { it.left }))
+                else -> null
+            }
+        return target?.requestFocus() ?: false
+    }
+
+    /** Moves the focus off [window], which is closing, to a window beside it, or to the desk. */
+    fun moveFocusOffClosingWindow(window: View) {
+        val windows = taskContainers.map { it.taskContentView }.filter { it.isFocusable }
+        val next =
+            CLOSING_WINDOW_FOCUS_ORDER.firstNotNullOfOrNull {
+                findWindowInDirection(window, windows, it)
+            }
+        (next ?: this).requestFocus()
+    }
+
+    private fun findFocusedWindow(focused: View): TaskContentView? =
+        taskContainers
+            .map { it.taskContentView }
+            .firstOrNull { it === focused || focused.ancestors.any { parent -> parent === it } }
+
+    /**
+     * Picks the window whose center lies in [direction] from [from]'s center, preferring the ones
+     * in line with it (same row for Left/Right, same column for Up/Down) over closer ones.
+     */
+    private fun findWindowInDirection(from: View, windows: List<View>, direction: Int): View? {
+        val axis = ARROW_AXES[direction] ?: return null
+        val fromCenter = getWindowCenter(from)
+        return windows
+            .asSequence()
+            .filter { it !== from }
+            .map { it to getWindowCenter(it) }
+            .filter { (_, center) -> axis.isAhead(fromCenter, center) }
+            .minByOrNull { (_, center) -> axis.distance(fromCenter, center) }
+            ?.first
+    }
+
+    private fun getWindowCenter(window: View) =
+        PointF((window.left + window.right) / 2f, (window.top + window.bottom) / 2f)
+
+    /** Direction of an arrow key: what counts as ahead, and how far a window is that way. */
+    private class ArrowAxis(
+        val isAhead: (from: PointF, to: PointF) -> Boolean,
+        val major: (from: PointF, to: PointF) -> Float,
+        val minor: (from: PointF, to: PointF) -> Float,
+    ) {
+        // Being off the line weighs more than being far along it, so Right stays in the row.
+        fun distance(from: PointF, to: PointF) = major(from, to) + 3 * minor(from, to)
     }
 
     fun removeTaskFromExplodedView(taskId: Int) {
@@ -615,6 +770,9 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
             minTaskWidth =
                 (res.getDimensionPixelSize(R.dimen.desktop_min_task_width) / widthScale).toInt(),
             maxRows = res.getInteger(R.integer.desktop_layout_max_rows),
+            // Never larger than the window is on the desktop.
+            maxTaskScale = 1f,
+            keepDesktopArrangement = true,
         )
     }
 
@@ -662,5 +820,21 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         private val TEMP_TO_RECTF = RectF()
         private val TASK_REMOVE_PROGRESS: FloatProperty<DesktopTaskView> =
             KFloatProperty(DesktopTaskView::taskRemoveProgress)
+
+        private val CLOSING_WINDOW_FOCUS_ORDER =
+            listOf(View.FOCUS_RIGHT, View.FOCUS_LEFT, View.FOCUS_DOWN, View.FOCUS_UP)
+        private val HORIZONTAL_DISTANCE = { from: PointF, to: PointF -> abs(to.x - from.x) }
+        private val VERTICAL_DISTANCE = { from: PointF, to: PointF -> abs(to.y - from.y) }
+        private val ARROW_AXES =
+            mapOf(
+                View.FOCUS_LEFT to
+                    ArrowAxis({ from, to -> to.x < from.x }, HORIZONTAL_DISTANCE, VERTICAL_DISTANCE),
+                View.FOCUS_RIGHT to
+                    ArrowAxis({ from, to -> to.x > from.x }, HORIZONTAL_DISTANCE, VERTICAL_DISTANCE),
+                View.FOCUS_UP to
+                    ArrowAxis({ from, to -> to.y < from.y }, VERTICAL_DISTANCE, HORIZONTAL_DISTANCE),
+                View.FOCUS_DOWN to
+                    ArrowAxis({ from, to -> to.y > from.y }, VERTICAL_DISTANCE, HORIZONTAL_DISTANCE),
+            )
     }
 }

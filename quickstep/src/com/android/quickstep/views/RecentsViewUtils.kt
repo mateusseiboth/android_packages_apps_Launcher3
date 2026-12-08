@@ -65,6 +65,7 @@ import com.android.quickstep.SystemUiProxy
 import com.android.quickstep.TaskAnimationManager
 import com.android.quickstep.util.DesktopTask
 import com.android.quickstep.util.GroupTask
+import com.android.quickstep.util.SingleTask
 import com.android.quickstep.util.TaskGridNavHelper
 import com.android.quickstep.views.RecentsView.DESKTOP_CAROUSEL_DETACH_PROGRESS
 import com.android.quickstep.views.RecentsView.RECENTS_GRID_PROGRESS
@@ -153,6 +154,58 @@ constructor(
                 it.task.key.id to recentsAnimationController.screenshotTask(it.task.key.id)
             }
             .filter { it.value.thumbnail != null }
+    }
+
+    /**
+     * Lists each display's full screen apps among the windows of its desk (the active one, else the
+     * newest), so Overview lays out every window of the display together, as GNOME does. A display
+     * with no desk gets one made only for Overview ([INACTIVE_DESK_ID]). The apps used more recently
+     * than the desk's windows go above them, so the swipe from an app starts on that app.
+     */
+    fun foldFullscreenTasksIntoDesks(
+        taskGroups: List<GroupTask>,
+        getActiveDeskId: (displayId: Int) -> Int,
+    ): List<GroupTask> {
+        // A task without bounds could not be placed among the windows: it stays a card.
+        val fullscreenGroups =
+            taskGroups.filterIsInstance<SingleTask>().filter { it.task.appBounds != null }
+        if (fullscreenGroups.isEmpty()) {
+            return taskGroups
+        }
+        val folded =
+            taskGroups.filterNot { group -> fullscreenGroups.any { it === group } }.toMutableList()
+        fullscreenGroups
+            .groupBy { it.displayId }
+            .forEach { (taskDisplayId, groups) ->
+                val fullscreenTasks = groups.map { it.task }
+                val deskIndex = findDeskIndexForFolding(folded, taskDisplayId, getActiveDeskId)
+                val desk = folded.getOrNull(deskIndex) as? DesktopTask
+                if (desk == null) {
+                    folded += DesktopTask(INACTIVE_DESK_ID, taskDisplayId, fullscreenTasks)
+                    return@forEach
+                }
+                val newestFullscreen = fullscreenTasks.maxOf { it.key.lastActiveTime }
+                val newestOnDesk = desk.tasks.maxOfOrNull { it.key.lastActiveTime } ?: Long.MIN_VALUE
+                val tasks =
+                    if (newestFullscreen > newestOnDesk) fullscreenTasks + desk.tasks
+                    else desk.tasks + fullscreenTasks
+                folded[deskIndex] = DesktopTask(desk.deskId, desk.displayId, tasks)
+            }
+        return folded
+    }
+
+    private fun findDeskIndexForFolding(
+        groups: List<GroupTask>,
+        taskDisplayId: Int,
+        getActiveDeskId: (displayId: Int) -> Int,
+    ): Int {
+        val desks =
+            groups.withIndex().filter { (_, group) ->
+                group is DesktopTask && group.displayId == taskDisplayId
+            }
+        val activeDeskId = getActiveDeskId(taskDisplayId)
+        val activeDesk = desks.firstOrNull { (it.value as DesktopTask).deskId == activeDeskId }
+        return (activeDesk ?: desks.lastOrNull())?.index ?: -1
     }
 
     /**
@@ -927,20 +980,32 @@ constructor(
      * 2. If a [DesktopTaskView] is in the exploded view, dismiss the selected window;
      * 3. otherwise, do nothing.
      */
+    /**
+     * Arrow keys move the keyboard focus between the windows of a desk, as in a grid. Returns false
+     * when the key is not for a desk, so Overview moves between its cards as before.
+     */
+    fun moveDesktopWindowFocus(event: KeyEvent): Boolean {
+        val direction = ARROW_KEY_FOCUS_DIRECTIONS[event.keyCode] ?: return false
+        val focused = recentsView.findFocus() ?: return false
+        val desktopTaskView = findParentTaskView(focused) as? DesktopTaskView ?: return false
+        val isOnlyCard = taskViews.count() == 1
+        // With no other card to move to, the focus stays on the window at the edge of the desk.
+        return desktopTaskView.moveWindowFocus(focused, direction, enterWithAnyArrow = isOnlyCard) ||
+            (isOnlyCard && desktopTaskView.isWindowFocused(focused))
+    }
+
     fun onDeleteKeyPressed() {
         taskViews.forEach { taskView ->
             if (taskView.isFocused) {
                 recentsView.dismissTaskView(taskView, /* removeTask= */ true)
                 return
             } else if (taskView is DesktopTaskView) {
-                val focusedTaskId =
-                    taskView.taskContainers
-                        .firstOrNull { it.taskContentView.isFocused }
-                        ?.task
-                        ?.key
-                        ?.id
-                if (focusedTaskId != null) {
-                    recentsView.dismissTask(focusedTaskId, /* removeTask= */ true)
+                val focusedContainer =
+                    taskView.taskContainers.firstOrNull { it.taskContentView.isFocused }
+                if (focusedContainer != null) {
+                    // Keep the keyboard on the desk, so Delete can close the next window too.
+                    taskView.moveFocusOffClosingWindow(focusedContainer.taskContentView)
+                    recentsView.dismissTask(focusedContainer.task.key.id, /* removeTask= */ true)
                     return
                 }
             }
@@ -1071,5 +1136,13 @@ constructor(
         val DESK_EXPLODE_PROGRESS = RecentsViewFloatProperty(RecentsViewUtils::deskExplodeProgress)
 
         val TEMP_RECT = Rect()
+
+        private val ARROW_KEY_FOCUS_DIRECTIONS =
+            mapOf(
+                KeyEvent.KEYCODE_DPAD_LEFT to View.FOCUS_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT to View.FOCUS_RIGHT,
+                KeyEvent.KEYCODE_DPAD_UP to View.FOCUS_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN to View.FOCUS_DOWN,
+            )
     }
 }

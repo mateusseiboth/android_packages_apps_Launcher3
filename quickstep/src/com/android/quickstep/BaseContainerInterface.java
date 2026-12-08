@@ -408,7 +408,17 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
         }
     }
 
+    /**
+     * The large tile is the desk, and in Overview the desk is the screen itself: exactly the area
+     * above the taskbar, so the desk's windows and wallpaper line up with the screen with no frame.
+     */
     private void calculateLargeTileSize(Context context, DeviceProfile dp, Rect outRect) {
+        PointF taskDimension = getTaskDimension(dp);
+        outRect.set(0, 0, Math.round(taskDimension.x), Math.round(taskDimension.y));
+    }
+
+    /** The tile the grid cards are sized from, inside the grid's margins and actions. */
+    private void calculateGridReferenceTileSize(Context context, DeviceProfile dp, Rect outRect) {
         Resources res = context.getResources();
         float maxScale = res.getFloat(R.dimen.overview_max_scale);
         Rect gridRect = new Rect();
@@ -510,7 +520,7 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
             RecentsPagedOrientationHandler orientationHandler) {
         Resources res = context.getResources();
         Rect potentialTaskRect = new Rect();
-        calculateLargeTileSize(context, dp, potentialTaskRect);
+        calculateGridReferenceTileSize(context, dp, potentialTaskRect);
 
         float rowHeight = (potentialTaskRect.height()
                 - dp.getOverviewProfile().getRowSpacing()) / 2f;

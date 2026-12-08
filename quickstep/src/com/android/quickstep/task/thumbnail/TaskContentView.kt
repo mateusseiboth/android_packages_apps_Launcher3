@@ -113,6 +113,7 @@ class TaskContentView @JvmOverloads constructor(context: Context, attrs: Attribu
 
             activeHoverAnimator?.cancel()
             activeHoverAnimator = animateBorder(hoverBorderAnimator, value)
+            updateHeaderHighlight()
         }
 
     var isHoverable: Boolean = false
@@ -185,6 +186,7 @@ class TaskContentView @JvmOverloads constructor(context: Context, attrs: Attribu
     override fun onRecycle() {
         taskHeaderView?.isInvisible = true
         taskHeaderView?.alpha = 1.0f
+        taskHeaderView?.setHighlighted(highlighted = false, animate = false)
         onSizeChanged = null
         alpha = 1.0f
         taskThumbnailView?.onRecycle()
@@ -226,19 +228,26 @@ class TaskContentView @JvmOverloads constructor(context: Context, attrs: Attribu
 
         activeFocusAnimator?.cancel()
         activeFocusAnimator = animateBorder(focusBorderAnimator, gainFocus)
+        updateHeaderHighlight(isWindowFocused = gainFocus)
     }
 
-    override fun onHoverEvent(event: MotionEvent): Boolean {
-        if (!isHoverable) return false
-        when (event.action) {
-            MotionEvent.ACTION_HOVER_ENTER -> {
-                hoverBorderVisible = true
-            }
-            MotionEvent.ACTION_HOVER_EXIT -> {
-                hoverBorderVisible = false
+    // Hover is tracked here rather than in onHoverEvent, so the pointer on the header's close
+    // button still counts as on the window (the view itself gets a hover exit for its children).
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+        if (isHoverable) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_ENTER,
+                MotionEvent.ACTION_HOVER_MOVE -> hoverBorderVisible = true
+                MotionEvent.ACTION_HOVER_EXIT -> hoverBorderVisible = false
             }
         }
-        return true
+        return super.dispatchHoverEvent(event)
+    }
+
+    override fun onHoverEvent(event: MotionEvent): Boolean = isHoverable
+
+    private fun updateHeaderHighlight(isWindowFocused: Boolean = isFocused) {
+        taskHeaderView?.setHighlighted(hoverBorderVisible || isWindowFocused)
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {

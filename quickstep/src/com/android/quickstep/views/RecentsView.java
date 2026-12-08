@@ -1886,6 +1886,14 @@ public abstract class RecentsView<
 
         // Clear out desktop view if it is set
 
+        if (mDesktopState.canEnterDesktopMode() && !isSplitSelectionActive()) {
+            // Full screen apps are laid out with the desk's windows, not as cards beside it.
+            taskGroups = mUtils.foldFullscreenTasksIntoDesks(taskGroups,
+                    deskDisplayId -> mDesktopVisibilityController != null
+                            ? mDesktopVisibilityController.getActiveDeskId(deskDisplayId)
+                            : INACTIVE_DESK_ID);
+        }
+
         // Move Desktop Tasks to the end of the list
         taskGroups = mUtils.sortDesktopTasksToFront(taskGroups);
 
@@ -3429,10 +3437,20 @@ public abstract class RecentsView<
                 .post(
                         () -> {
                             if (groupTask instanceof DesktopTask desktopTask) {
-                                SystemUiProxy.INSTANCE
-                                        .get(getContext())
-                                        .removeDesk(desktopTask.getDeskId(),
-                                                DesktopModeTransitionSource.RECENTS);
+                                // Full screen apps shown among the desk's windows are not on
+                                // the desk, so removing the desk leaves them: close them here.
+                                for (Task task : desktopTask.getTasks()) {
+                                    if (!desktopTask.isOnDesk(task)) {
+                                        ActivityManagerWrapper.getInstance()
+                                                .removeTask(task.key.id);
+                                    }
+                                }
+                                if (desktopTask.getDeskId() != INACTIVE_DESK_ID) {
+                                    SystemUiProxy.INSTANCE
+                                            .get(getContext())
+                                            .removeDesk(desktopTask.getDeskId(),
+                                                    DesktopModeTransitionSource.RECENTS);
+                                }
                             } else {
                                 for (Task task : groupTask.getTasks()) {
                                     ActivityManagerWrapper.getInstance().removeTask(task.key.id);
@@ -3540,6 +3558,11 @@ public abstract class RecentsView<
         }
     }
 
+    /** Closes every task and desk of Overview, as the Clear all button does. */
+    public void dismissAllTasks() {
+        dismissAllTasks(/* view= */ null);
+    }
+
     @SuppressWarnings("unused")
     private void dismissAllTasks(View view) {
         InteractionJankMonitorWrapper.begin(this, Cuj.CUJ_LAUNCHER_OVERVIEW_CLEAR_ALL);
@@ -3562,6 +3585,10 @@ public abstract class RecentsView<
 
         if (mUtils.taskMenuIsOpen()) {
             return super.dispatchKeyEvent(event);
+        }
+
+        if (mUtils.moveDesktopWindowFocus(event)) {
+            return true;
         }
 
         switch (event.getKeyCode()) {

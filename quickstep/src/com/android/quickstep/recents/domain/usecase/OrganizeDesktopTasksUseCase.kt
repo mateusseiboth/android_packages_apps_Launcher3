@@ -24,6 +24,7 @@ import com.android.quickstep.recents.domain.model.TaskPosition
 import com.android.quickstep.recents.domain.model.TaskPosition.Hidden
 import com.android.quickstep.recents.domain.model.TaskPosition.Rendered
 import javax.inject.Inject
+import kotlin.math.sqrt
 
 /**
  * This usecase is responsible for organizing desktop windows in a non-overlapping way, and can also
@@ -51,8 +52,9 @@ class OrganizeDesktopTasksUseCase @Inject constructor() {
         taskPositionsHint: List<TaskPosition>? = null,
         dismissedTaskId: Int? = null,
     ): List<TaskPosition> {
-        if (dismissedTaskId == null) {
-            // No task dismissed, perform full organization on all current tasks.
+        if (dismissedTaskId == null || layoutConfig.keepDesktopArrangement) {
+            // No task dismissed, perform full organization on all current tasks. The desktop
+            // arrangement is always laid out again, so the windows left grow into the room.
             return performFullOrganization(allCurrentOriginalTaskBounds, layoutConfig)
         }
 
@@ -146,6 +148,16 @@ class OrganizeDesktopTasksUseCase @Inject constructor() {
             taskBounds
                 .filterNot { it.bounds.isEmpty }
                 .map { Rendered(taskId = it.taskId, bounds = it.bounds) }
+                .let { tasks ->
+                    // Rows are filled in this order, so take the windows from the top down.
+                    if (layoutConfig.keepDesktopArrangement) {
+                        tasks.sortedWith(
+                            compareBy({ it.bounds.centerY() }, { it.bounds.centerX() })
+                        )
+                    } else {
+                        tasks
+                    }
+                }
 
         if (layoutConfig.desktopBounds.isEmpty || validTaskBounds.isEmpty()) {
             return taskBounds.map { Hidden(it.taskId) }
@@ -162,6 +174,8 @@ class OrganizeDesktopTasksUseCase @Inject constructor() {
             )
         var resultRects =
             findOptimalHeightAndBalancedWidth(availableLayoutBounds, validTaskBounds, layoutConfig)
+        // Task ids of [resultRects], index by index.
+        var resultTaskIds = validTaskBounds.map { it.taskId }
 
         // If the windows can't fit in one row, try to fit them in multiple rows.
         if (!canFitInOneRow(resultRects)) {
@@ -205,11 +219,23 @@ class OrganizeDesktopTasksUseCase @Inject constructor() {
                     visibleTaskBounds,
                     layoutConfig,
                 )
+            if (layoutConfig.keepDesktopArrangement) {
+                arrangeRowsLikeDesktop(
+                    availableLayoutBounds,
+                    visibleTaskBounds.map { it.bounds },
+                    newLaidOutRects,
+                    layoutConfig,
+                )
+            }
             resultRects = newLaidOutRects + invisibleResultRects.map { it.value }
+            resultTaskIds =
+                visibleResultRects.map { validTaskBounds[it.index].taskId } +
+                    invisibleResultRects.map { validTaskBounds[it.index].taskId }
         }
 
         val successfullyLaidOutRectFs = resultRects.filter { !it.isEmpty }
-        if (successfullyLaidOutRectFs.isNotEmpty()) {
+        // The desktop arrangement is already centered, row by row.
+        if (successfullyLaidOutRectFs.isNotEmpty() && !layoutConfig.keepDesktopArrangement) {
             val maxBottom = successfullyLaidOutRectFs.maxOfOrNull { it.bottom } ?: 0f
             centerTaskWindows(
                 availableLayoutBounds,
@@ -220,10 +246,10 @@ class OrganizeDesktopTasksUseCase @Inject constructor() {
         }
 
         val laidOutBoundsMap = mutableMapOf<Int, RectF>()
-        validTaskBounds.forEachIndexed { index, taskData ->
+        resultTaskIds.forEachIndexed { index, taskId ->
             val rectF = resultRects.getOrNull(index)
             if (rectF != null && !rectF.isEmpty) {
-                laidOutBoundsMap[taskData.taskId] = rectF
+                laidOutBoundsMap[taskId] = rectF
             }
         }
 
@@ -347,7 +373,17 @@ class OrganizeDesktopTasksUseCase @Inject constructor() {
                     layoutConfig,
                 ),
             )
-        var highHeight = maxOf(lowHeight, availableLayoutBounds.height() + 1)
+        // Windows share one height, so capping it at the tallest window's height at
+        // [DesktopLayoutConfig.maxTaskScale] keeps a lone small window from being blown up.
+        val maxHeight =
+            minOf(
+                availableLayoutBounds.height(),
+                DesktopLayoutUtils.getMaxTaskHeightAtScale(
+                    validTaskBounds.map { it.bounds },
+                    layoutConfig.maxTaskScale,
+                ),
+            )
+        var highHeight = maxOf(lowHeight, maxHeight + 1)
         var optimalHeight = 0.5f * (lowHeight + highHeight)
         var heightFixed = false
 
@@ -479,11 +515,14 @@ class OrganizeDesktopTasksUseCase @Inject constructor() {
         var maxRight = layoutBounds.left
 
         var allWindowsFit = true
+        val tallestHeight = taskBounds.maxOfOrNull { it.bounds.height() } ?: 0
         for (i in 0 until numTasks) {
             val taskBounds = taskBounds[i].bounds
+            val windowHeight =
+                getWindowHeight(taskBounds, optimalWindowHeight, tallestHeight, layoutConfig)
 
             // Use the height to calculate the width
-            val scale = optimalWindowHeight / taskBounds.height().toFloat()
+            val scale = windowHeight / taskBounds.height().toFloat()
             val width = (taskBounds.width() * scale).toInt()
             val optimalRowHeight = optimalWindowHeight + verticalPadding
 
@@ -511,7 +550,7 @@ class OrganizeDesktopTasksUseCase @Inject constructor() {
                     left.toFloat(),
                     top.toFloat(),
                     (left + width).toFloat(),
-                    (top + optimalWindowHeight).toFloat(),
+                    (top + windowHeight).toFloat(),
                 )
 
             // Increment horizontal position.
@@ -523,6 +562,62 @@ class OrganizeDesktopTasksUseCase @Inject constructor() {
         maxRight = maxOf(maxRight, left)
 
         return FitWindowResult(allWindowsFit, outRects, minRight, maxRight)
+    }
+
+    /**
+     * Height of a window in a row of [rowHeight]. In the desktop arrangement a window keeps part of
+     * its size against the tallest one (the square root of the ratio, so a small window stays
+     * readable), and is never taller than [DesktopLayoutConfig.maxTaskScale] of its own height.
+     */
+    private fun getWindowHeight(
+        taskBounds: Rect,
+        rowHeight: Int,
+        tallestHeight: Int,
+        layoutConfig: DesktopLayoutConfig,
+    ): Int {
+        if (!layoutConfig.keepDesktopArrangement || tallestHeight <= 0) {
+            return rowHeight
+        }
+        val sizeRatio = sqrt(taskBounds.height().toFloat() / tallestHeight)
+        val ownLimit = taskBounds.height() * layoutConfig.maxTaskScale
+        return minOf(rowHeight * sizeRatio, ownLimit).toInt().coerceAtLeast(1)
+    }
+
+    /**
+     * Places the rows found by [fitWindowRectsInBounds] like the desktop: each row's windows from
+     * left to right as they are on the desktop ([originalBounds], index by index with [rects]),
+     * windows centered vertically in their row, rows centered in [layoutBounds] with even gaps.
+     */
+    private fun arrangeRowsLikeDesktop(
+        layoutBounds: Rect,
+        originalBounds: List<Rect>,
+        rects: List<RectF>,
+        layoutConfig: DesktopLayoutConfig,
+    ) {
+        val rows =
+            rects.indices.filterNot { rects[it].isEmpty }.groupBy { rects[it].top }.toSortedMap()
+        if (rows.isEmpty()) {
+            return
+        }
+        val horizontalPadding = layoutConfig.horizontalPaddingBetweenTasks
+        val verticalPadding = layoutConfig.verticalPaddingBetweenTasks
+        val rowHeights = rows.values.map { row -> row.maxOf { rects[it].height() } }
+        val totalHeight = rowHeights.sum() + (rows.size - 1) * verticalPadding
+        var rowTop = layoutBounds.top + (layoutBounds.height() - totalHeight) / 2f
+        rows.values.forEachIndexed { rowIndex, row ->
+            val rowHeight = rowHeights[rowIndex]
+            val orderedRow = row.sortedBy { originalBounds[it].exactCenterX() }
+            val rowWidth =
+                orderedRow.sumOf { rects[it].width().toDouble() }.toFloat() +
+                    (orderedRow.size - 1) * horizontalPadding
+            var left = layoutConfig.desktopBounds.exactCenterX() - rowWidth / 2f
+            orderedRow.forEach { index ->
+                val rect = rects[index]
+                rect.offsetTo(left, rowTop + (rowHeight - rect.height()) / 2f)
+                left += rect.width() + horizontalPadding
+            }
+            rowTop += rowHeight + verticalPadding
+        }
     }
 
     /** Centers task windows in the center of Overview. */
