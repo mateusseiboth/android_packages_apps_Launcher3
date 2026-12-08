@@ -369,6 +369,12 @@ public class TaskbarManagerImpl {
                         v -> onSettingChanged(v, TaskbarActivityContext::isClassicBar));
         cleanupTasks.addCloseable(getTaskbarUiThread(), classicBarSafeCloseable);
 
+        var barDockSafeCloseable = settingsCache
+                .getListenableRef(TaskbarActivityContext.URI_PC_BAR_DOCK)
+                .forEach(getTaskbarUiThread(),
+                        v -> onSettingChanged(v, TaskbarActivityContext::isBarDockSetting));
+        cleanupTasks.addCloseable(getTaskbarUiThread(), barDockSafeCloseable);
+
         // SystemUI says how wide its status area is once it is laid out: the icons make room for it.
         ContentObserver statusWidthObserver = new ContentObserver(getTaskbarUiThread().getHandler()) {
             @Override

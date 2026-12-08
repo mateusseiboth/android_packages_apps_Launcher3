@@ -53,7 +53,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     /** Pill shaped button of the desktop taskbar, or null for the round icon button. */
     private val desktopPill: TaskbarAllAppsPill? =
-        TaskbarAllAppsPill(
+        activityContext.pcBar?.let {
+            // A PC's button is the Start glyph alone, as big as an app icon, see PcBar.
+            TaskbarAllAppsPill(it.appsButtonWidthPx, it.appsButtonWidthPx, it.appsGlyphSizePx)
+        }
+            ?: TaskbarAllAppsPill(
                 widthPx = resources.getDimensionPixelSize(R.dimen.taskbar_all_apps_pill_width),
                 heightPx = resources.getDimensionPixelSize(R.dimen.taskbar_all_apps_pill_height),
                 iconSizePx =
@@ -101,14 +105,32 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     @SuppressLint("UseCompatLoadingForDrawables")
     private fun setUpDesktopPill(pill: TaskbarAllAppsPill) {
-        background = resources.getDrawable(R.drawable.taskbar_all_apps_pill_background, null)
+        val pcBar = activityContext.pcBar
+        if (pcBar != null) {
+            // No pill behind the glyph: only the open app list shows one, as big as an app icon.
+            background = pcBar.createAppsButtonBackground()
+        } else {
+            background = resources.getDrawable(R.drawable.taskbar_all_apps_pill_background, null)
+        }
+        val tint = context.getColorStateList(R.color.taskbar_all_apps_pill_background_tint)
         backgroundTintList =
-            context.getColorStateList(R.color.taskbar_all_apps_pill_background_tint)
+            if (pcBar == null) tint
+            else
+                ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
+                    intArrayOf(
+                        tint.getColorForState(
+                            intArrayOf(android.R.attr.state_activated),
+                            tint.defaultColor,
+                        ),
+                        TRANSPARENT,
+                    ),
+                )
         // The style draws the icon at an app icon's size; the pill's glyph is smaller.
         setIconSize(pill.iconSizePx)
         // The classic layout's start menu button has its own icon (tinted with the theme's color).
         val iconRes =
-            if (activityContext.isClassicBar) R.drawable.ic_taskbar_all_apps_start
+            if (activityContext.isClassicBar || pcBar != null) R.drawable.ic_taskbar_all_apps_start
             else R.drawable.ic_taskbar_all_apps_pill
         setIconDrawable(resources.getDrawable(iconRes, null))
         setPadding(

@@ -80,6 +80,7 @@ import com.android.launcher3.model.data.TaskItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.taskbar.TaskbarOverflowView.OverflowType;
 import com.android.launcher3.taskbar.customization.TaskbarAllAppsButtonContainer;
+import com.android.launcher3.taskbar.pc.PcBar;
 import com.android.launcher3.taskbar.customization.TaskbarDividerContainer;
 import com.android.launcher3.taskbar.customization.TaskbarSpecsEvaluator;
 import com.android.launcher3.taskbar.customization.containers.TaskbarPinnedAppIconContainer;
@@ -248,7 +249,9 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
         mIconTouchSize = dpToPx(specsEvaluator.getTaskbarIconTouchSize(), mActivityContext);
 
         // We layout the icons to be of mIconTouchSize in width and height
-        mItemMarginLeftRight = actualMargin - (mIconTouchSize - visualIconSize) / 2;
+        PcBar pcBar = mActivityContext.getPcBar();
+        mItemMarginLeftRight = pcBar != null ? pcBar.getTileMarginPx()
+                : actualMargin - (mIconTouchSize - visualIconSize) / 2;
 
         if (Flags.enableTaskbarIconContainer()) {
             mHotseatIconsContainer =
@@ -1454,6 +1457,16 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
     }
 
     @Override
+    public void onViewAdded(View child) {
+        super.onViewAdded(child);
+        // A PC's app buttons have their own size, tile and marks.
+        PcBar pcBar = mActivityContext.getPcBar();
+        if (pcBar != null) {
+            pcBar.styleAppIcon(child);
+        }
+    }
+
+    @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         applyClassicStartAlign();
         int spaceNeeded = getIconLayoutWidth();
@@ -1462,7 +1475,10 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
         // The classic layout also keeps the icons out of SystemUI's status area before the buttons.
         int navSpaceNeeded = deviceProfile.getHotseatProfile().getBarEndOffset()
                 + mActivityContext.getClassicStatusWidthPx();
-        int centerAlignIconEnd = (right + left + spaceNeeded) / 2;
+        PcBar pcBar = mActivityContext.getPcBar();
+        // A PC's dock centers the buttons, the apps and the status together, not only the apps.
+        int centerAlignIconEnd = (right + left + spaceNeeded) / 2
+                + (pcBar != null ? pcBar.getIconsCenterShiftPx() : 0);
         int iconEnd = centerAlignIconEnd;
         if (mShouldTryStartAlign) {
             // The classic layout starts at the left edge: the buttons are not on this side.
@@ -1520,7 +1536,9 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
 
         // Layout the children
         mIconLayoutBounds.right = iconEnd;
-        mIconLayoutBounds.top = (bottom - top - mIconTouchSize) / 2;
+        mIconLayoutBounds.top = pcBar != null
+                ? pcBar.getIconTopPx(bottom - top, mIconTouchSize)
+                : (bottom - top - mIconTouchSize) / 2;
         mIconLayoutBounds.bottom = mIconLayoutBounds.top + mIconTouchSize;
 
         // With rtl layout, the all apps button will be translated by `allAppsButtonOffset` after
@@ -1584,6 +1602,9 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
         // `mIconLayoutBounds.right`.
         if (!layoutRtl) {
             mIconLayoutBounds.left += mAllAppsButtonTranslationOffset;
+        }
+        if (pcBar != null) {
+            pcBar.onIconsLaidOut(this, mIconLayoutBounds.left, mIconLayoutBounds.right);
         }
 
         if (mIconLayoutBounds.right - mIconLayoutBounds.left < mTransientTaskbarMinWidth) {
@@ -1696,6 +1717,13 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
 
         // The desktop pill is wider than an app icon.
         iconLayoutBoundsWidth += mAllAppsButtonContainer.getExtraWidth();
+
+        // A PC's divider is a thin line, not an app icon's width: counting it as one left an empty
+        // space before the apps button (the classic layout) or moved the dock off center.
+        if (mActivityContext.getPcBar() != null && mTaskbarDividerContainer.getParent() == this
+                && mTaskbarDividerContainer.getVisibility() != GONE) {
+            iconLayoutBoundsWidth -= mIconTouchSize - mTaskbarDividerContainer.getSpaceNeeded();
+        }
 
         return iconLayoutBoundsWidth;
     }

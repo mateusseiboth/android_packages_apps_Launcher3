@@ -40,7 +40,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     override val spaceNeeded: Int
         get() {
-            return taskbarIconViewSize
+            // A PC's divider is a thin line with a little room around it, see PcBar.
+            return activityContext.pcBar?.dividerButtonWidthPx ?: taskbarIconViewSize
         }
     override val taskbarIconViewSize =
         dpToPx(activityContext.taskbarSpecsEvaluator.taskbarIconTouchSize, activityContext)
@@ -54,6 +55,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     fun setUpIcon() {
+        activityContext.pcBar?.let {
+            it.styleDivider(this)
+            return
+        }
         backgroundTintList = ColorStateList.valueOf(TRANSPARENT)
         val drawable = getTaskbarDividerIcon()
         setPadding(taskbarIconViewPadding)

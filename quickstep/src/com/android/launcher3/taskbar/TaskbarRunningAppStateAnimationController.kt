@@ -105,21 +105,30 @@ class TaskbarRunningAppStateAnimationController(context: Context) {
     private val minimizedLineColor =
         context.resources.getColor(R.color.taskbar_minimized_app_indicator_color, context.theme)
 
+    // A PC's app buttons draw their own marks under the icon (PcBar): no line here.
+    private val hasOwnMarks = (context as? TaskbarActivityContext)?.pcBar != null
+
     private val runningLineWidth =
-        context.resources
-            .getDimensionPixelSize(R.dimen.taskbar_running_app_indicator_width)
-            .toFloat()
+        if (hasOwnMarks) 0f
+        else
+            context.resources
+                .getDimensionPixelSize(R.dimen.taskbar_running_app_indicator_width)
+                .toFloat()
     private val minimizedLineWidth =
-        context.resources
-            .getDimensionPixelSize(R.dimen.taskbar_minimized_app_indicator_width)
-            .toFloat()
+        if (hasOwnMarks) 0f
+        else
+            context.resources
+                .getDimensionPixelSize(R.dimen.taskbar_minimized_app_indicator_width)
+                .toFloat()
 
     private val appTranslateYSpring =
         context.resources.getDimensionPixelSize(R.dimen.taskbar_app_translate_y_spring).toFloat()
     private val lineWidthSpring =
-        context.resources
-            .getDimensionPixelSize(R.dimen.taskbar_line_indicator_width_spring)
-            .toFloat()
+        if (hasOwnMarks) 0f
+        else
+            context.resources
+                .getDimensionPixelSize(R.dimen.taskbar_line_indicator_width_spring)
+                .toFloat()
 
     // Copies the keys to avoid concurrent modification due to value callbacks modifying the map.
     fun onDestroy() = runningAnimations.keys.toList().forEach { cancelAnimation(it) }

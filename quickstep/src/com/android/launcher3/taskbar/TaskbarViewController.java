@@ -922,6 +922,11 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
     }
 
     private void updateRunningState(BubbleTextView btv) {
+        // A PC's app buttons have their own size, tile and marks; this reaches the pinned apps'
+        // container too, whose icons are not the taskbar view's children.
+        if (mActivity.getPcBar() != null) {
+            mActivity.getPcBar().styleAppIcon(btv);
+        }
         mRunningStateController.updateRunningState(
                 btv,
                 getRunningAppState(btv),

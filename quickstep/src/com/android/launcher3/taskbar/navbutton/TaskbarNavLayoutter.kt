@@ -78,6 +78,8 @@ class TaskbarNavLayoutter(
 
         setupNavButtonContainer(context, isA11yButtonPersistent)
         distributeNavButtonSpacing()
+        // A PC groups the 3 buttons in a pill (after a line in the classic layout), see PcBar.
+        context.pcBar?.styleNavButtons(navButtonContainer)
 
         setupStartContextualButtons(context)
         setupEndContextualButtons(context, isA11yVisible, isMoreOptionsVisible)
@@ -100,6 +102,11 @@ class TaskbarNavLayoutter(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
                 .apply {
+                    val pcBar = context.pcBar
+                    if (pcBar != null) {
+                        pcBar.applyNavContainerParams(this)
+                        return@apply
+                    }
                     // The single bar of a PC has the 3 buttons at the left end of the taskbar,
                     // unless it is the classic layout: they stay at the right end.
                     val isAtStart = context.isSingleBar && !context.isClassicBar

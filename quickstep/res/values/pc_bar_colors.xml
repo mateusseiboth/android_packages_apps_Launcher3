@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LineageOS for PCs: colors of the desktop bars, light theme. Solid surfaces only: the bars are
+     never translucent nor blurred (each frame of a blurred bar costs a full screen pass). -->
+<resources>
+    <color name="pc_bar_surface">#FBFAFD</color>
+    <color name="pc_bar_line">#E3E0EA</color>
+    <color name="pc_bar_chip">#EEEBF4</color>
+    <color name="pc_bar_chip_hover">#E5E1EE</color>
+    <color name="pc_bar_text">#1C1A22</color>
+    <color name="pc_bar_muted">#625E6C</color>
+    <color name="pc_bar_accent">#5B3FD6</color>
+    <color name="pc_bar_accent_soft">#E7E1FF</color>
+    <color name="pc_bar_attention">#F59E42</color>
+</resources>

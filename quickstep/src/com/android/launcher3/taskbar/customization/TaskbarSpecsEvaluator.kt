@@ -26,9 +26,13 @@ class TaskbarSpecsEvaluator(
     numRows: Int = taskbarActivityContext.deviceProfile.inv.numRows,
     numColumns: Int = taskbarActivityContext.deviceProfile.inv.numColumns,
 ) {
+    // A PC's taskbar has its own app buttons: a 30 dp icon in a 46 dp tile (see PcBar).
+    private val pcBar = taskbarActivityContext.pcBar
+
     val taskbarIconSize: TaskbarIconSize
         get() =
-            if (taskbarFeatureEvaluator.supportsTransitionToTransientTaskbar)
+            if (pcBar != null) TaskbarIconSize(pcBar.iconSpecDp)
+            else if (taskbarFeatureEvaluator.supportsTransitionToTransientTaskbar)
                 TaskbarIconSpecs.defaultTransientIconSize
             else TaskbarIconSpecs.defaultPersistentIconSize
 
@@ -39,7 +43,8 @@ class TaskbarSpecsEvaluator(
      */
     val taskbarIconTouchSize: Float
         get() =
-            Math.max(
+            if (pcBar != null) pcBar.tileSizeDp.toFloat()
+            else Math.max(
                 TaskbarIconSpecs.minimumTaskbarIconTouchSize.size.toFloat(),
                 taskbarIconSize.size.toFloat(),
             )
@@ -62,7 +67,9 @@ class TaskbarSpecsEvaluator(
     private var taskbarContainer: List<TaskbarContainer> = emptyList()
 
     private val defaultIconSize: TaskbarIconSize =
-        if (taskbarActivityContext.isPinnedTaskbar || taskbarActivityContext.isThreeButtonNav) {
+        if (pcBar != null) {
+            TaskbarIconSize(pcBar.iconSpecDp)
+        } else if (taskbarActivityContext.isPinnedTaskbar || taskbarActivityContext.isThreeButtonNav) {
             TaskbarIconSpecs.defaultPersistentIconSize
         } else {
             TaskbarIconSpecs.defaultTransientIconSize

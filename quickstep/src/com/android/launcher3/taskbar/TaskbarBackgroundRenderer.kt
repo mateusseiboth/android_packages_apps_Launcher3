@@ -150,6 +150,11 @@ class TaskbarBackgroundRenderer(private val context: TaskbarActivityContext) {
     /** Draws the background with the given paint and height, on the provided canvas. */
     fun draw(canvas: Canvas) {
         if (isInSetup) return
+        // A PC draws its own bar: floating, docked or edge to edge, see PcBar.
+        context.pcBar?.let {
+            if (backgroundHeight >= 1f) it.drawBackground(canvas, paint.alpha)
+            return
+        }
         val isTransientTaskbar = context.isTransientTaskbar
         canvas.save()
         if (!isTransientTaskbar || transientBackgroundBounds.isEmpty || isAnimatingPinning) {

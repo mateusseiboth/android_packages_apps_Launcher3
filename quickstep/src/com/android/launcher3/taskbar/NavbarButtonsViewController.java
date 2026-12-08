@@ -926,6 +926,13 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         }
         final float normalTranslationY = mTaskbarNavButtonTranslationY.value;
         TaskbarUIController uiController = mControllers.uiController;
+        // A PC's buttons stay on its bar: they do not line up with a home screen's hotseat.
+        if (mContext.getPcBar() != null) {
+            mLastSetNavButtonTranslationY = 0;
+            mNavButtonsView.setTranslationY(0);
+            notifyRecentsButtonPosition();
+            return;
+        }
         final float inAppDisplayAdjustmentTranslationY =
                 (uiController instanceof LauncherTaskbarUIController
                         && ((LauncherTaskbarUIController) uiController).shouldUseInAppLayout())
@@ -982,6 +989,10 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
      * Iteratively sets button colors for each button in {@link #mAllButtons}.
      */
     private void applyButtonColors(int iconColor) {
+        // A PC's bar is solid in the theme's colors: its buttons take the bar's text color.
+        if (mContext.getPcBar() != null) {
+            iconColor = mContext.getPcBar().getTextColor();
+        }
         for (ImageView button : mAllButtons) {
             button.setImageTintList(ColorStateList.valueOf(iconColor));
             Drawable background = button.getBackground();

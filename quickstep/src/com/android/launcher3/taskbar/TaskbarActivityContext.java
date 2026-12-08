@@ -172,6 +172,8 @@ import com.android.launcher3.taskbar.handoff.TaskbarHandoffController;
 import com.android.launcher3.taskbar.navbutton.NearestTouchFrame;
 import com.android.launcher3.taskbar.overlay.TaskbarOverlayContext;
 import com.android.launcher3.taskbar.overlay.TaskbarOverlayController;
+import com.android.launcher3.taskbar.pc.PcBar;
+import com.android.launcher3.taskbar.pc.PcBarMode;
 import com.android.launcher3.testing.TestLogging;
 import com.android.launcher3.testing.shared.TestProtocol;
 import com.android.launcher3.touch.ItemClickHandler;
@@ -252,6 +254,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private static final long AUTOHIDE_TOUCH_DELAY_MS = 4000;
     static final Uri URI_PC_STATUS_WIDTH = Secure.getUriFor("pc_status_width_px");
     static final Uri URI_PC_CLASSIC_BAR = Secure.getUriFor("pc_classic_bar");
+    static final Uri URI_PC_BAR_DOCK = Secure.getUriFor("pc_bar_dock");
     private static final Uri URI_USER_SETUP_COMPLETE = Secure.getUriFor(Secure.USER_SETUP_COMPLETE);
     private static final Uri URI_NAV_BAR_KIDS_MODE = Secure.getUriFor(Secure.NAV_BAR_KIDS_MODE);
     private static final Uri URI_ENABLE_TASKBAR = LineageSettings.System.getUriFor(
@@ -323,6 +326,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final Handler mAutoHideHandler = new Handler(Looper.getMainLooper());
     private final Runnable mAutoHideRunnable = () -> setAutoHideRevealed(false);
     private final boolean mIsClassicBar;
+    // Settings.Secure pc_bar_dock as read, also where the layout ignores it (classic).
+    private final boolean mIsBarDockSetting;
+    // The PC's look of the taskbar (desktop form factor only), see PcBar.
+    private final @Nullable PcBar mPcBar;
     private int mClassicStatusWidthPx;
     private final boolean mIsNavBarKidsMode;
     private final boolean mIsTaskbarEnabled;
@@ -392,7 +399,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         mIsSingleBar = settingsCache.getValue(URI_PC_SINGLE_BAR);
         mIsAutoHide = isPrimaryDisplay && settingsCache.getValue(URI_PC_BAR_AUTOHIDE);
         mIsClassicBar = mIsSingleBar && settingsCache.getValue(URI_PC_CLASSIC_BAR);
-        mClassicStatusWidthPx = mIsClassicBar ? readClassicStatusWidthPx(this) : 0;
+        mIsBarDockSetting = settingsCache.getValue(URI_PC_BAR_DOCK);
+        mPcBar = isDesktopFormFactor() ? new PcBar(this,
+                PcBarMode.of(mIsSingleBar, mIsClassicBar, mIsBarDockSetting)) : null;
+        mClassicStatusWidthPx = isStatusWidthRead() ? readClassicStatusWidthPx(this) : 0;
         mIsNavBarKidsMode = settingsCache.getValue(URI_NAV_BAR_KIDS_MODE);
         mIsTaskbarEnabled = settingsCache.getValue(URI_ENABLE_TASKBAR);
         mIsNavbarHintEnabled = settingsCache.getValue(URI_NAVIGATION_BAR_HINT);
@@ -616,11 +626,16 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      */
     private void applyDeviceProfile(DeviceProfile originDeviceProfile) {
         Consumer<DeviceProfile> overrideProvider =
-                deviceProfile -> TaskbarDeviceProfileFactory.INSTANCE
-                        .createDeviceProfile(
-                                deviceProfile, this,
-                                isTransienTaskbarForDeviceProfile(deviceProfile)
-                        );
+                deviceProfile -> {
+                    TaskbarDeviceProfileFactory.INSTANCE
+                            .createDeviceProfile(
+                                    deviceProfile, this,
+                                    isTransienTaskbarForDeviceProfile(deviceProfile)
+                            );
+                    if (mPcBar != null) {
+                        mPcBar.applyTaskbarHeight(deviceProfile);
+                    }
+                };
         mDeviceProfile = originDeviceProfile.toBuilder()
                 .withDimensionsOverride(overrideProvider).build();
         mTaskbarUiState.setDeviceProfile(mDeviceProfile);
@@ -1328,6 +1343,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     public void onDestroy() {
         super.onDestroy();
         mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+        if (mPcBar != null) {
+            mPcBar.onDestroy();
+        }
         onViewDestroyed();
         removeTaskbarSnapshot();
         mIsDestroyed = true;
@@ -2697,6 +2715,21 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         return mIsClassicBar;
     }
 
+    /** Settings.Secure pc_bar_dock: the bar is a centered dock (not with the classic layout). */
+    public boolean isBarDockSetting() {
+        return mIsBarDockSetting;
+    }
+
+    /** The PC's look of the taskbar, or null when this is not a PC (desktop form factor). */
+    public @Nullable PcBar getPcBar() {
+        return mPcBar;
+    }
+
+    /** The classic layout and the single bar's dock make room for SystemUI's status area. */
+    private boolean isStatusWidthRead() {
+        return mIsClassicBar || (mPcBar != null && mPcBar.getMode() == PcBarMode.SINGLE_DOCK);
+    }
+
     /**
      * Classic layout: width in pixels of SystemUI's status area, which sits between the icons and
      * the 3 buttons (Settings.Secure pc_status_width_px, written by SystemUI), or 0.
@@ -2711,7 +2744,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      */
     public void onClassicStatusWidthChanged() {
         int width = readClassicStatusWidthPx(this);
-        if (!mIsClassicBar || width == mClassicStatusWidthPx) {
+        if (!isStatusWidthRead() || width == mClassicStatusWidthPx) {
             return;
         }
         mClassicStatusWidthPx = width;
