@@ -86,6 +86,17 @@
         launcher:spanX="4"
         launcher:spanY="1" />
 
+    <!-- The same place for Google's Clock (Google apps edition): only the clock that is installed
+         is added, a widget whose app is missing is skipped. -->
+    <appwidget
+        launcher:packageName="com.google.android.deskclock"
+        launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
+        launcher:screen="0"
+        launcher:x="2"
+        launcher:y="1"
+        launcher:spanX="4"
+        launcher:spanY="1" />
+
     <!-- Google Folder -->
     <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->
     <folder
