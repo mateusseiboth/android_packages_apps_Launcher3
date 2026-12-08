@@ -2240,7 +2240,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
      */
     private View findTrashViewUnderDrop(CellLayout layout, DragObject d) {
         if (layout == null) return null;
-        final float[] center = d.getVisualCenter(null);
+        // The pointer itself, not getVisualCenter(): a system drag has an empty drag region, so its
+        // "visual center" is the drag image's top-left corner, half an icon up and left of the pointer,
+        // which is farther from the Trash icon than the drop radius when the person drops on its middle.
+        final float[] center = {d.x, d.y};
         mapPointFromDropLayout(layout, center);
         final int[] cell = new int[2];
         findNearestArea((int) center[0], (int) center[1], 1, 1, layout, cell);
