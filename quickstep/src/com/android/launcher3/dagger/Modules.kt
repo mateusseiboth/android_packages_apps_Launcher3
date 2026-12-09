@@ -18,8 +18,13 @@ package com.android.launcher3.dagger
 
 import android.annotation.ElapsedRealtimeLong
 import android.content.Context
+import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.uilatencystats.UiLatencyStatsManager
 import android.view.CrossWindowBlurListeners
 import com.android.app.displaylib.PerDisplayRepository
@@ -231,15 +236,41 @@ object StaticObjectModule {
     @JvmStatic
     @LauncherAppSingleton
     @Named(WINDOW_BLUR_STATE)
-    fun provideWindowBlurState(lifecycle: DaggerSingletonTracker): ListenableRef<Boolean> {
+    fun provideWindowBlurState(
+        @ApplicationContext ctx: Context,
+        lifecycle: DaggerSingletonTracker,
+    ): ListenableRef<Boolean> {
         val blurListeners = CrossWindowBlurListeners.getInstance()
-        val value = MutableListenableRef(blurListeners.isCrossWindowBlurEnabled)
+        // A PC's Transparency and blur switch (Settings.Secure pc_ui_blur, on when unset): off, the
+        // taskbar, the app library, folders and Overview are opaque, as without blur support.
+        // SystemUI's PcBarSettings.UI_BLUR is the same setting.
+        val isPc = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_PC)
+        val isPcUiBlur = {
+            !isPc || Settings.Secure.getInt(ctx.contentResolver, PC_UI_BLUR, 1) != 0
+        }
+        val value = MutableListenableRef(blurListeners.isCrossWindowBlurEnabled && isPcUiBlur())
 
-        val callback = Consumer<Boolean> { value.dispatchValue(it) }
+        val callback = Consumer<Boolean> { value.dispatchValue(it && isPcUiBlur()) }
         blurListeners.addListener(IMMEDIATE_EXECUTOR, callback)
         lifecycle.addCloseable { blurListeners.removeListener(callback) }
+        if (isPc) {
+            val observer =
+                object : ContentObserver(Handler(Looper.getMainLooper())) {
+                    override fun onChange(selfChange: Boolean) {
+                        value.dispatchValue(blurListeners.isCrossWindowBlurEnabled && isPcUiBlur())
+                    }
+                }
+            ctx.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(PC_UI_BLUR),
+                false,
+                observer,
+            )
+            lifecycle.addCloseable { ctx.contentResolver.unregisterContentObserver(observer) }
+        }
         return value.asListenable()
     }
+
+    private const val PC_UI_BLUR = "pc_ui_blur"
 
     @Provides fun provideAbstractFloatingViewHelper() = AbstractFloatingViewHelper
 

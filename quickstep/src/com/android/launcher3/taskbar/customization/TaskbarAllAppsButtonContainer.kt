@@ -54,8 +54,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     /** Pill shaped button of the desktop taskbar, or null for the round icon button. */
     private val desktopPill: TaskbarAllAppsPill? =
         activityContext.pcBar?.let {
-            // A PC's button is the Start glyph alone, as big as an app icon, see PcBar.
-            TaskbarAllAppsPill(it.appsButtonWidthPx, it.appsButtonWidthPx, it.appsGlyphSizePx)
+            // A PC's button is the Start glyph on a pill, then a line before the apps, see PcBar.
+            TaskbarAllAppsPill(it.appsButtonWidthPx, it.appsButtonHeightPx, it.appsGlyphSizePx)
         }
             ?: TaskbarAllAppsPill(
                 widthPx = resources.getDimensionPixelSize(R.dimen.taskbar_all_apps_pill_width),
@@ -106,26 +106,20 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     @SuppressLint("UseCompatLoadingForDrawables")
     private fun setUpDesktopPill(pill: TaskbarAllAppsPill) {
         val pcBar = activityContext.pcBar
+        val tint = context.getColorStateList(R.color.taskbar_all_apps_pill_background_tint)
         if (pcBar != null) {
-            // No pill behind the glyph: only the open app list shows one, as big as an app icon.
-            background = pcBar.createAppsButtonBackground()
+            // The pill and the line color themselves; while the app list is open the pill is the
+            // palette's accent container, soft on the bar where the strong primary looked heavy.
+            background =
+                pcBar.createAppsButtonBackground(
+                    context.getColor(R.color.materialColorPrimaryContainer),
+                    hasApps = !isTaskbarInMinimalState,
+                )
+            backgroundTintList = null
         } else {
             background = resources.getDrawable(R.drawable.taskbar_all_apps_pill_background, null)
+            backgroundTintList = tint
         }
-        val tint = context.getColorStateList(R.color.taskbar_all_apps_pill_background_tint)
-        backgroundTintList =
-            if (pcBar == null) tint
-            else
-                ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
-                    intArrayOf(
-                        tint.getColorForState(
-                            intArrayOf(android.R.attr.state_activated),
-                            tint.defaultColor,
-                        ),
-                        TRANSPARENT,
-                    ),
-                )
         // The style draws the icon at an app icon's size; the pill's glyph is smaller.
         setIconSize(pill.iconSizePx)
         // The classic layout's start menu button has its own icon (tinted with the theme's color).
@@ -133,10 +127,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             if (activityContext.isClassicBar || pcBar != null) R.drawable.ic_taskbar_all_apps_start
             else R.drawable.ic_taskbar_all_apps_pill
         setIconDrawable(resources.getDrawable(iconRes, null))
-        setPadding(
-            pill.horizontalPaddingPx,
+        // A PC's button ends with its line: the glyph centers on the pill before it.
+        val lineSlot = pcBar?.appsButtonLineSlotPx ?: 0
+        val horizontalPadding = (pill.widthPx - lineSlot - pill.iconSizePx) / 2
+        setPaddingRelative(
+            horizontalPadding,
             pill.verticalPaddingPx,
-            pill.horizontalPaddingPx,
+            horizontalPadding + lineSlot,
             pill.verticalPaddingPx,
         )
         width = pill.widthPx
@@ -152,7 +149,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     private fun applyDesktopPillIconTint() {
         desktopPill ?: return
-        val tint = context.getColorStateList(R.color.taskbar_all_apps_pill_icon_tint)
+        // A PC's glyph goes with its accent container pill while the app list is open.
+        val activatedTint =
+            if (activityContext.pcBar != null) R.color.materialColorOnPrimaryContainer
+            else R.color.materialColorOnPrimary
+        val tint =
+            if (isActivated) context.getColorStateList(activatedTint)
+            else context.getColorStateList(R.color.taskbar_all_apps_pill_icon_tint)
         setForegroundTint(tint.getColorForState(drawableState, tint.defaultColor))
     }
 

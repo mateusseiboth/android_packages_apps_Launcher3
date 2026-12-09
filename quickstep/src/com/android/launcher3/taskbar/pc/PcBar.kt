@@ -18,15 +18,20 @@ package com.android.launcher3.taskbar.pc
 
 import android.app.ActivityTaskManager
 import android.app.TaskStackListener
+import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.RemoteException
 import android.provider.Settings
 import android.util.Log
@@ -36,6 +41,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.core.graphics.ColorUtils
+import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.R
@@ -44,6 +51,7 @@ import com.android.launcher3.taskbar.TaskbarActivityContext
 import com.android.launcher3.taskbar.customization.TaskbarContainer
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import com.android.launcher3.util.Executors.getTaskbarUiThread
+import com.android.launcher3.util.WindowBlurState
 import com.android.launcher3.views.IconButtonView
 import com.android.quickstep.util.SingleTask
 import com.android.systemui.shared.system.ActivityManagerWrapper
@@ -57,15 +65,35 @@ import kotlin.math.roundToInt
  * approved for the bars, for each [PcBarMode]. The taskbar's own classes ask it where they would
  * otherwise use the phone and tablet values, so the PC's look stays in this package.
  *
- * Surfaces are solid: no translucency and no blur, which would cost a full screen pass per frame.
+ * The bar is the taskbar's own color (taskbar_background), which follows the wallpaper, as it did
+ * before the PC's look (#248). With Transparency and blur on ([isGlass]) it is frosted instead: the
+ * palette's secondary tone, translucent, with only the screen behind the bar blurred.
  */
-class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
+class PcBar(
+    private val context: TaskbarActivityContext,
+    val mode: PcBarMode,
+    isNavAtStartSetting: Boolean,
+) {
 
     private val density = context.resources.displayMetrics.density
 
     private fun px(dp: Float): Int = (dp * density).roundToInt()
 
     private val isClassic = mode == PcBarMode.CLASSIC
+
+    /**
+     * Back, Home, Overview and the phone at the bar's start (left, right in RTL): the single bar's
+     * place, and a choice of the two bars (Settings.Secure pc_nav_buttons_start, #249).
+     */
+    val isNavAtStart =
+        mode == PcBarMode.SINGLE || (mode.hasNavSideChoice && isNavAtStartSetting)
+
+    private val isRtl: Boolean
+        get() = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+    /** The buttons' side on the screen, which a dock lays out in screen coordinates. */
+    private val isNavOnLeft: Boolean
+        get() = isNavAtStart != isRtl
 
     val barHeightPx = px(mode.barHeightDp.toFloat())
     val bottomGapPx = px(mode.bottomGapDp.toFloat())
@@ -85,11 +113,14 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
     private val shadowBlurPx = px(18f).toFloat()
     private val shadowOffsetPx = px(6f).toFloat()
 
-    /** App buttons: a 46 dp tile holding a 30 dp icon (40 and 26 in the classic layout). */
+    /** App buttons: a 46 dp tile holding a 30 dp icon (40 and 22 in the classic layout). */
     val tileSizeDp = if (isClassic) 40 else 46
 
-    /** Size of the icon bitmap whose visible part is 30 dp (26 in the classic layout). */
-    val iconSpecDp = if (isClassic) 28 else 33
+    /**
+     * Size of the icon bitmap whose visible part is 30 dp. The classic layout's is 22 dp, a little
+     * more than the Start glyph: at 26 dp the icons looked too big on its lower bar (#164).
+     */
+    val iconSpecDp = if (isClassic) 24 else 33
     val iconSizePx = px(iconSpecDp.toFloat())
 
     /** Half of the space between two app buttons. */
@@ -98,30 +129,53 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
     private val markHeightPx = px(3f).toFloat()
     private val markShortPx = px(6f).toFloat()
     private val markLongPx = px(16f).toFloat()
+    private val markMaterialLongPx = px(14f).toFloat()
     private val markBottomPx = px(if (isClassic) 2f else 3f).toFloat()
 
     private val tilePx = px(tileSizeDp.toFloat())
 
     val dividerButtonWidthPx = dividerSlotPx
 
-    /** The apps button takes an app button's place; its glyph is as big as an app icon. */
-    val appsButtonWidthPx = tilePx
-    private val iconVisualDp = if (isClassic) 26f else 30f
+    /**
+     * The apps button: an app button's tile with the Start glyph on a pill, then a line that sets
+     * it apart from the apps (#248).
+     */
+    val appsButtonWidthPx = tilePx + dividerSlotPx
+    val appsButtonHeightPx = tilePx
+
+    /** The end of the apps button that holds its line: the glyph centers on the pill before it. */
+    val appsButtonLineSlotPx = dividerSlotPx
+    // The Start glyph is smaller than an app icon, inside its pill with room around it: at an app
+    // icon's size it touched the pill's edges and its magnifier was cut off.
+    private val startGlyphVisualDp = if (isClassic) 20f else 22f
     // The Start glyph (ic_taskbar_all_apps_start) fills about 81% of its box.
-    val appsGlyphSizePx = px(iconVisualDp / START_GLYPH_FILL)
+    val appsGlyphSizePx = px(startGlyphVisualDp / START_GLYPH_FILL)
+    // The pill is an app button's hover tile, 3 dp inside the button.
+    private val appsPillInsetPx = px(3f)
 
     /**
-     * Background of the apps button: transparent, an app icon's size in the theme's highlight
-     * while the app list is open (the button's background tint).
+     * Background of the apps button: the pill behind the Start glyph, in the buttons' color or
+     * [activatedColor] (the palette's accent) while the app list is open, and the line between it
+     * and the apps when the taskbar has some ([hasApps]).
      */
-    fun createAppsButtonBackground(): Drawable {
-        val inset = max(0, (tilePx - px(iconVisualDp)) / 2 - px(3f))
-        val square =
+    fun createAppsButtonBackground(activatedColor: Int, hasApps: Boolean): Drawable {
+        val inset = appsPillInsetPx
+        val pill =
             GradientDrawable().apply {
-                setColor(Color.WHITE)
+                setColor(
+                    ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
+                        intArrayOf(activatedColor, chipColor),
+                    )
+                )
                 cornerRadius = tileRadiusPx
             }
-        return android.graphics.drawable.InsetDrawable(square, inset)
+        val line = CenterLineDrawable(lineColor, lineWidthPx, dividerHeightPx)
+        val layers = if (hasApps) arrayOf<Drawable>(pill, line) else arrayOf<Drawable>(pill)
+        return LayerDrawable(layers).apply {
+            setLayerInsetRelative(0, inset, inset, inset + appsButtonLineSlotPx, inset)
+            if (hasApps) setLayerInsetRelative(1, tilePx, 0, 0, 0)
+        }
     }
 
     // Back, Home and Overview are tiles like the apps, spaced like them, on the same center line.
@@ -130,17 +184,57 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
     private val navButtonGapPx = tileMarginPx * 2
     private val classicNavPaddingPx = px(4f)
 
-    val surfaceColor = context.getColor(R.color.pc_bar_surface)
-    val lineColor = context.getColor(R.color.pc_bar_line)
-    val chipColor = context.getColor(R.color.pc_bar_chip)
-    val chipHoverColor = context.getColor(R.color.pc_bar_chip_hover)
+    /**
+     * Frosted (Settings.Secure pc_ui_blur, with the system's window blurs on): read when the taskbar
+     * is made, which TaskbarManagerImpl does again when it changes.
+     */
+    val isGlass: Boolean = context.isPcGlassEnabled()
+
+    // The taskbar's own color, from the wallpaper (light or dark with the theme), or frosted.
+    val surfaceColor =
+        if (isGlass) glassColor(context) else context.getColor(R.color.taskbar_background)
+    // On the frosted bar the lines and pills are the text color, see through, so the bar's tone
+    // shows in them.
+    private val glassInk = context.getColor(R.color.pc_bar_text)
+    val lineColor =
+        if (isGlass) ColorUtils.setAlphaComponent(glassInk, GLASS_LINE_ALPHA)
+        else context.getColor(R.color.pc_bar_line)
+    val chipColor =
+        if (isGlass) ColorUtils.setAlphaComponent(glassInk, GLASS_CHIP_ALPHA)
+        else context.getColor(R.color.pc_bar_chip)
+    val chipHoverColor =
+        if (isGlass) ColorUtils.setAlphaComponent(glassInk, GLASS_CHIP_HOVER_ALPHA)
+        else context.getColor(R.color.pc_bar_chip_hover)
     val textColor = context.getColor(R.color.pc_bar_text)
     val mutedColor = context.getColor(R.color.pc_bar_muted)
     val accentColor = context.getColor(R.color.pc_bar_accent)
     val accentSoftColor = context.getColor(R.color.pc_bar_accent_soft)
 
-    /** Behind the buttons: their pill, or the bar itself in the classic layout. */
-    val navBackgroundColor = if (isClassic) surfaceColor else chipColor
+    // The classic layout's app buttons follow Google's Material look (#164): the palette's primary
+    // for the marks, and the state layers of a Material icon button (on surface at 8% and 12%).
+    private val materialPrimary = context.getColor(R.color.materialColorPrimary)
+    private val materialMinimized = context.getColor(R.color.materialColorOnSurfaceVariant)
+    private val materialOnSurface = context.getColor(R.color.materialColorOnSurface)
+    private val materialHoverColor =
+        ColorUtils.setAlphaComponent(materialOnSurface, MATERIAL_HOVER_ALPHA)
+    private val materialPressedColor =
+        ColorUtils.setAlphaComponent(materialOnSurface, MATERIAL_PRESSED_ALPHA)
+
+    /**
+     * Behind the buttons: their pill, or the bar itself in the classic layout. Opaque: the phone
+     * button's dot cuts its ring out of the glyph with it.
+     */
+    val navBackgroundColor =
+        ColorUtils.setAlphaComponent(
+            if (isClassic) surfaceColor
+            else ColorUtils.compositeColors(chipColor, surfaceColor),
+            0xFF,
+        )
+
+    // The screen behind the frosted bar, blurred: a blur region of the taskbar's window.
+    private var barBlur: BackgroundBlurDrawable? = null
+    private val barBlurRadiusPx = px(GLASS_BLUR_DP)
+    private val shadowPath = Path()
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val linePaint =
@@ -198,6 +292,8 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
         linePaint.alpha = alpha
         if (!mode.isFloating) {
             fillPaint.clearShadowLayer()
+            barRect.set(0f, top, canvas.width.toFloat(), bottom)
+            drawBlur(canvas, 0f, alpha)
             canvas.drawRect(0f, top, canvas.width.toFloat(), bottom, fillPaint)
             val lineY = top + lineWidthPx / 2
             canvas.drawLine(0f, lineY, canvas.width.toFloat(), lineY, linePaint)
@@ -209,13 +305,24 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
         } else {
             barRect.set(sideInsetPx.toFloat(), top, (canvas.width - sideInsetPx).toFloat(), bottom)
         }
-        // A short shadow under a solid bar (0 6 18 at 22% of black); no blur behind it.
+        // A short shadow under the bar (0 6 18 at 22% of black). The frosted bar would show its own
+        // shadow through: only the part outside the bar is drawn, then the blur and the tone.
         fillPaint.setShadowLayer(
             shadowBlurPx,
             0f,
             shadowOffsetPx,
             Color.argb((SHADOW_ALPHA * alpha).roundToInt(), 0, 0, 0),
         )
+        if (isGlass) {
+            shadowPath.rewind()
+            shadowPath.addRoundRect(barRect, cornerRadiusPx, cornerRadiusPx, Path.Direction.CW)
+            canvas.save()
+            canvas.clipOutPath(shadowPath)
+            canvas.drawRoundRect(barRect, cornerRadiusPx, cornerRadiusPx, fillPaint)
+            canvas.restore()
+            fillPaint.clearShadowLayer()
+            drawBlur(canvas, cornerRadiusPx, alpha)
+        }
         canvas.drawRoundRect(barRect, cornerRadiusPx, cornerRadiusPx, fillPaint)
         fillPaint.clearShadowLayer()
         val half = lineWidthPx / 2
@@ -225,6 +332,31 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
         for (i in 0 until dividerCount) {
             canvas.drawLine(dividerXs[i], lineTop, dividerXs[i], lineTop + dividerHeightPx, linePaint)
         }
+    }
+
+    /**
+     * The blur behind the frosted bar, in [barRect] with [radius] corners. A blur region follows
+     * where it is drawn on each frame, and goes away on a frame that does not draw it (the bar
+     * hidden).
+     */
+    private fun drawBlur(canvas: Canvas, radius: Float, alpha: Int) {
+        if (!isGlass) return
+        val blur =
+            barBlur
+                ?: context.dragLayer.viewRootImpl?.createBackgroundBlurDrawable()?.also {
+                    it.setBlurRadius(barBlurRadiusPx)
+                    barBlur = it
+                }
+                ?: return
+        blur.setCornerRadius(radius)
+        blur.alpha = alpha
+        blur.setBounds(
+            barRect.left.roundToInt(),
+            barRect.top.roundToInt(),
+            barRect.right.roundToInt(),
+            barRect.bottom.roundToInt(),
+        )
+        blur.draw(canvas)
     }
 
     // ---- Dock layout ----
@@ -240,14 +372,18 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
     /** A group after the apps, with the line before it, or nothing when it is empty. */
     private fun groupWidth(width: Int): Int = if (width > 0) width + groupJointPx else 0
 
+    /** What comes before the apps in a dock: the buttons, when they are on the left. */
+    private fun leftExtra(): Int = if (isNavOnLeft) groupWidth(navWidth()) else 0
+
     /** What follows the apps in a dock: the status area (single bar), then the buttons. */
-    private fun rightExtra(): Int = groupWidth(statusWidthPx) + groupWidth(navWidth())
+    private fun rightExtra(): Int =
+        groupWidth(statusWidthPx) + if (isNavOnLeft) 0 else groupWidth(navWidth())
 
     /**
-     * How far the apps move left of the screen's center: in a dock the whole group (apps, status
+     * How far the apps move right of the screen's center: in a dock the whole group (apps, status
      * and buttons) is centered, not only the apps.
      */
-    fun getIconsCenterShiftPx(): Int = if (mode.isDock) -rightExtra() / 2 else 0
+    fun getIconsCenterShiftPx(): Int = if (mode.isDock) (leftExtra() - rightExtra()) / 2 else 0
 
     /**
      * The apps were laid out from [iconsLeft] to [iconsRight]: the dock's ends, its lines, the
@@ -258,6 +394,7 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
         if (!mode.isDock) return
         var count = 0
         val dividerCenter = groupGapPx + dividerSlotPx / 2f
+        var start = iconsLeft
         var end = iconsRight
         if (statusWidthPx > 0) {
             dividerXs[count++] = end + dividerCenter
@@ -265,12 +402,16 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
             publishStatusEnd(view.width - end)
         }
         val nav = navWidth()
-        if (nav > 0) {
+        if (nav > 0 && isNavOnLeft) {
+            dividerXs[count++] = start - dividerCenter
+            start -= groupWidth(nav)
+            placeNav(start)
+        } else if (nav > 0) {
             dividerXs[count++] = end + dividerCenter
             placeNav(end + groupJointPx)
             end += groupWidth(nav)
         }
-        dockLeft = (iconsLeft - paddingPx).toFloat()
+        dockLeft = (start - paddingPx).toFloat()
         dockRight = (end + paddingPx).toFloat()
         dividerCount = count
         context.dragLayer.invalidate()
@@ -281,10 +422,13 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
 
     private fun placeNav(left: Int) {
         val nav = navContainer ?: return
-        if (navStartPx == left) return
-        navStartPx = left
+        // The margin counts from the bar's start: the right edge in RTL.
+        val parentWidth = (nav.parent as? View)?.width ?: return
+        val marginStart = if (isRtl) parentWidth - left - nav.width else left
+        if (navStartPx == marginStart) return
+        navStartPx = marginStart
         val params = nav.layoutParams as? FrameLayout.LayoutParams ?: return
-        params.marginStart = left
+        params.marginStart = marginStart
         nav.post { nav.layoutParams = params }
     }
 
@@ -302,15 +446,16 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
 
     /** Where the group of Back, Home and Overview sits in the taskbar. */
     fun applyNavContainerParams(params: FrameLayout.LayoutParams) {
-        val isAtStart = mode == PcBarMode.SINGLE || mode.isDock
+        // A dock places the buttons next to its apps with a margin from the start.
+        val isAtStart = isNavAtStart || mode.isDock
         params.height = navGroupHeightPx
         // Centered on the bar, which sits the gap above the window's bottom.
         params.bottomMargin = bottomGapPx + (barHeightPx - navGroupHeightPx) / 2
         params.gravity = (if (isAtStart) Gravity.START else Gravity.END) or Gravity.BOTTOM
         params.marginStart =
             when {
-                mode == PcBarMode.SINGLE -> sideInsetPx + paddingPx
                 mode.isDock -> navStartPx
+                isNavAtStart -> sideInsetPx + paddingPx
                 else -> 0
             }
         params.marginEnd = if (isAtStart) 0 else paddingPx
@@ -429,6 +574,8 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
     }
 
     fun onDestroy() {
+        barBlur?.setVisible(false, false)
+        barBlur = null
         if (!isListeningToFocus) return
         UI_HELPER_EXECUTOR.execute {
             try {
@@ -439,28 +586,95 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
         }
     }
 
+    /** How an app button draws its background and the mark under its icon. */
+    private interface TileLook {
+        /** The background in [rect], for the button's state, or nothing. */
+        fun drawTile(
+            canvas: Canvas,
+            rect: RectF,
+            paint: Paint,
+            focused: Boolean,
+            hovered: Boolean,
+            pressed: Boolean,
+        )
+
+        fun markWidth(running: BubbleTextView.RunningAppState, focused: Boolean): Float
+
+        fun markColor(running: BubbleTextView.RunningAppState, focused: Boolean): Int
+    }
+
     /**
-     * Background of an app button: the tile while the app has the focus or the pointer is over
-     * it, and the mark under the icon: short and grey for an open app, long in the accent color for
-     * the focused one.
+     * The concept's look: a tile while the app has the focus or the pointer is over it, and a mark
+     * short and grey for an open app, long in the accent color for the focused one.
      */
+    private inner class ConceptTileLook : TileLook {
+        override fun drawTile(
+            canvas: Canvas,
+            rect: RectF,
+            paint: Paint,
+            focused: Boolean,
+            hovered: Boolean,
+            pressed: Boolean,
+        ) {
+            if (!focused && !hovered) return
+            paint.color = if (focused) chipColor else chipHoverColor
+            canvas.drawRoundRect(rect, tileRadiusPx, tileRadiusPx, paint)
+        }
+
+        override fun markWidth(running: BubbleTextView.RunningAppState, focused: Boolean) =
+            if (focused) markLongPx else markShortPx
+
+        override fun markColor(running: BubbleTextView.RunningAppState, focused: Boolean) =
+            if (focused) accentColor else mutedColor
+    }
+
+    /**
+     * The classic layout's look: Google's Material one, as the taskbar had before the concept
+     * (#164). No tile behind the focused app, a round state layer under the pointer and while
+     * pressed, and a pill in the palette's primary color, short for an open app and long for the
+     * focused one, grey for a minimized one.
+     */
+    private inner class MaterialTileLook : TileLook {
+        override fun drawTile(
+            canvas: Canvas,
+            rect: RectF,
+            paint: Paint,
+            focused: Boolean,
+            hovered: Boolean,
+            pressed: Boolean,
+        ) {
+            if (!pressed && !hovered) return
+            paint.color = if (pressed) materialPressedColor else materialHoverColor
+            val radius = minOf(rect.width(), rect.height()) / 2
+            canvas.drawCircle(rect.centerX(), rect.centerY(), radius, paint)
+        }
+
+        override fun markWidth(running: BubbleTextView.RunningAppState, focused: Boolean) =
+            if (focused) markMaterialLongPx else markShortPx
+
+        override fun markColor(running: BubbleTextView.RunningAppState, focused: Boolean) =
+            if (running == BubbleTextView.RunningAppState.MINIMIZED && !focused) materialMinimized
+            else materialPrimary
+    }
+
+    private val tileLook: TileLook = if (isClassic) MaterialTileLook() else ConceptTileLook()
+
+    /** Background of an app button: its [tileLook]'s background, and the mark under the icon. */
     private inner class TileDrawable(private val icon: BubbleTextView) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rect = RectF()
         private var isHovered = false
+        private var isPressed = false
 
         override fun draw(canvas: Canvas) {
             val focused = isFocused(icon)
             val b = bounds
-            if (focused || isHovered) {
-                paint.color = if (focused) chipColor else chipHoverColor
-                rect.set(b)
-                canvas.drawRoundRect(rect, tileRadiusPx, tileRadiusPx, paint)
-            }
+            rect.set(b)
+            tileLook.drawTile(canvas, rect, paint, focused, isHovered, isPressed)
             val state = icon.runningAppState
             if (state == null || state == BubbleTextView.RunningAppState.NOT_RUNNING) return
-            val width = if (focused) markLongPx else markShortPx
-            paint.color = if (focused) accentColor else mutedColor
+            val width = tileLook.markWidth(state, focused)
+            paint.color = tileLook.markColor(state, focused)
             val bottom = b.bottom - markBottomPx
             val radius = markHeightPx / 2
             canvas.drawRoundRect(
@@ -478,8 +692,10 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
 
         override fun onStateChange(state: IntArray): Boolean {
             val hovered = state.contains(android.R.attr.state_hovered)
-            if (hovered == isHovered) return false
+            val pressed = state.contains(android.R.attr.state_pressed)
+            if (hovered == isHovered && pressed == isPressed) return false
             isHovered = hovered
+            isPressed = pressed
             return true
         }
 
@@ -552,6 +768,36 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
         private const val INVALID_TASK_ID = -1
         private const val SHADOW_ALPHA = 0.22f
         private const val START_GLYPH_FILL = 0.81f
+
+        // Material state layers: on surface at 8% under the pointer, 12% while pressed.
+        private const val MATERIAL_HOVER_ALPHA = 0x14
+        private const val MATERIAL_PRESSED_ALPHA = 0x1F
+
+        // The frosted bar: the same tones and blur as SystemUI's top bar and shade panels
+        // (desktop/PcBarColors.kt, pcGlassColor): change both together.
+        private const val GLASS_ALPHA_LIGHT = 0.80f
+        private const val GLASS_ALPHA_DARK = 0.76f
+        private const val GLASS_BLUR_DP = 30f
+        private const val GLASS_LINE_ALPHA = 0x29
+        private const val GLASS_CHIP_ALPHA = 0x14
+        private const val GLASS_CHIP_HOVER_ALPHA = 0x24
+
+        /** The frosted bar's tone: the palette's secondary tone, translucent, light or dark. */
+        private fun glassColor(context: Context): Int {
+            val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val isDark = nightMode == Configuration.UI_MODE_NIGHT_YES
+            val tone =
+                if (isDark) android.R.color.system_accent2_900
+                else android.R.color.system_accent2_50
+            val alpha = if (isDark) GLASS_ALPHA_DARK else GLASS_ALPHA_LIGHT
+            return ColorUtils.setAlphaComponent(context.getColor(tone), (alpha * 255).roundToInt())
+        }
+
+        /**
+         * Whether a PC's taskbar is frosted: the launcher's window blur state, which already holds
+         * Transparency and blur (pc_ui_blur), Reduce blur effects and battery saver.
+         */
+        private fun Context.isPcGlassEnabled(): Boolean = WindowBlurState.getInstance(this).value
 
         /** Settings.System, read by SystemUI: see [publishStatusEnd]. */
         const val DOCK_STATUS_END = "pc_dock_status_end_px"

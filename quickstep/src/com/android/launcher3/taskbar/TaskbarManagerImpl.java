@@ -92,6 +92,7 @@ import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.util.SettingsCache;
 import com.android.launcher3.util.SimpleBroadcastReceiver;
 import com.android.launcher3.util.ThreadSafeRunnableList;
+import com.android.launcher3.util.WindowBlurState;
 import com.android.quickstep.AllAppsActionManager;
 import com.android.quickstep.BaseContainerInterface;
 import com.android.quickstep.DisplayModel;
@@ -374,6 +375,20 @@ public class TaskbarManagerImpl {
                 .forEach(getTaskbarUiThread(),
                         v -> onSettingChanged(v, TaskbarActivityContext::isBarDockSetting));
         cleanupTasks.addCloseable(getTaskbarUiThread(), barDockSafeCloseable);
+
+        // A PC's taskbar is frosted while window blurs are on (Transparency and blur, Reduce blur
+        // effects, battery saver): its colors are set when it is made.
+        var blurStateSafeCloseable = WindowBlurState.getInstance(mBaseContext)
+                .forEach(getTaskbarUiThread(), v -> onSettingChanged(v,
+                        activity -> activity.getPcBar() == null ? v
+                                : activity.getPcBar().isGlass()));
+        cleanupTasks.addCloseable(getTaskbarUiThread(), blurStateSafeCloseable);
+
+        var navButtonsStartSafeCloseable = settingsCache
+                .getListenableRef(TaskbarActivityContext.URI_PC_NAV_BUTTONS_START)
+                .forEach(getTaskbarUiThread(),
+                        v -> onSettingChanged(v, TaskbarActivityContext::isNavButtonsStartSetting));
+        cleanupTasks.addCloseable(getTaskbarUiThread(), navButtonsStartSafeCloseable);
 
         // CapivaConnect's button comes and goes with its main switch.
         var phoneHubSafeCloseable = settingsCache

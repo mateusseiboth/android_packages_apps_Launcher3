@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- LineageOS for PCs: colors of the desktop bars, dark theme. -->
 <resources>
-    <color name="pc_bar_surface">#1C1A23</color>
     <color name="pc_bar_line">#2D2A36</color>
     <color name="pc_bar_chip">#2A2733</color>
     <color name="pc_bar_chip_hover">#34303F</color>

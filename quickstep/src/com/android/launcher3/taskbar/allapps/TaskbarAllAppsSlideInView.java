@@ -92,7 +92,9 @@ public class TaskbarAllAppsSlideInView extends AbstractSlideInView<TaskbarOverla
             int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         mHandler = new Handler(Looper.myLooper());
-        mMaxBlurRadius = shouldReduceWorkspaceBlurUsage(context)
+        // The desktop's floating panel blurs only the screen behind it (TaskbarAllAppsContainerView
+        // #drawFloatingSheetBlur), not the whole screen around it (#248).
+        mMaxBlurRadius = shouldReduceWorkspaceBlurUsage(context) || isFloatingPanel()
                 ? 0
                 : getResources().getDimensionPixelSize(R.dimen.max_depth_blur_radius_enhanced);
     }

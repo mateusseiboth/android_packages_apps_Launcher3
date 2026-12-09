@@ -255,6 +255,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     static final Uri URI_PC_STATUS_WIDTH = Secure.getUriFor("pc_status_width_px");
     static final Uri URI_PC_CLASSIC_BAR = Secure.getUriFor("pc_classic_bar");
     static final Uri URI_PC_BAR_DOCK = Secure.getUriFor("pc_bar_dock");
+    /** The two bars: Back, Home and Overview at the taskbar's start instead of its end (#249). */
+    static final Uri URI_PC_NAV_BUTTONS_START = Secure.getUriFor("pc_nav_buttons_start");
     /** CapivaConnect's main switch: its button in a PC's taskbar opens the phone panel. */
     static final Uri URI_CAPIVA_CONNECT = Secure.getUriFor("capiva_connect_enabled");
     private static final Uri URI_USER_SETUP_COMPLETE = Secure.getUriFor(Secure.USER_SETUP_COMPLETE);
@@ -330,6 +332,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final boolean mIsClassicBar;
     // Settings.Secure pc_bar_dock as read, also where the layout ignores it (classic).
     private final boolean mIsBarDockSetting;
+    // Settings.Secure pc_nav_buttons_start as read, also where the layout ignores it.
+    private final boolean mIsNavButtonsStartSetting;
     // Settings.Secure capiva_connect_enabled as read.
     private final boolean mIsPhoneHubEnabled;
     // The PC's look of the taskbar (desktop form factor only), see PcBar.
@@ -404,9 +408,11 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         mIsAutoHide = isPrimaryDisplay && settingsCache.getValue(URI_PC_BAR_AUTOHIDE);
         mIsClassicBar = mIsSingleBar && settingsCache.getValue(URI_PC_CLASSIC_BAR);
         mIsBarDockSetting = settingsCache.getValue(URI_PC_BAR_DOCK);
+        mIsNavButtonsStartSetting = settingsCache.getValue(URI_PC_NAV_BUTTONS_START);
         mIsPhoneHubEnabled = settingsCache.getValue(URI_CAPIVA_CONNECT);
         mPcBar = isDesktopFormFactor() ? new PcBar(this,
-                PcBarMode.of(mIsSingleBar, mIsClassicBar, mIsBarDockSetting)) : null;
+                PcBarMode.of(mIsSingleBar, mIsClassicBar, mIsBarDockSetting),
+                mIsNavButtonsStartSetting) : null;
         mClassicStatusWidthPx = isStatusWidthRead() ? readClassicStatusWidthPx(this) : 0;
         mIsNavBarKidsMode = settingsCache.getValue(URI_NAV_BAR_KIDS_MODE);
         mIsTaskbarEnabled = settingsCache.getValue(URI_ENABLE_TASKBAR);
@@ -2723,6 +2729,14 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     /** Settings.Secure pc_bar_dock: the bar is a centered dock (not with the classic layout). */
     public boolean isBarDockSetting() {
         return mIsBarDockSetting;
+    }
+
+    /**
+     * Settings.Secure pc_nav_buttons_start, as read when this taskbar was made: the two bars put
+     * the buttons at the start (see PcBar#isNavAtStart).
+     */
+    public boolean isNavButtonsStartSetting() {
+        return mIsNavButtonsStartSetting;
     }
 
     /** Settings.Secure capiva_connect_enabled, as read when this taskbar was made. */

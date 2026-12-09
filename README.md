@@ -42,6 +42,16 @@ Desktop folder and the apps the user sends there, never apps by themselves.
 Known limits: a drop cannot tell Ctrl or Shift (within the shared storage files move, from elsewhere
 they are copied), and only the icon under the pointer moves when a selection is dragged.
 
+## Touch swipes on the desktop
+
+Panels open only from the screen edges (issue #243). Down from the top edge: the notifications on the
+left half, the quick settings on the right half (the status window of SystemUI; with no status bar on
+top, `StatusBarTouchController` takes a status bar's height at the top). Up from the bottom edge: All
+Apps. On a PC with the 3 buttons a touch swipe up that starts on the taskbar opens its All Apps, as the
+button does (`TaskbarDragLayerController`); without a taskbar the launcher's All Apps opens from the
+system's bottom gesture height (`PortraitStatesTouchController`). A vertical swipe that starts on the
+empty desktop opens nothing, so icons can still be selected and dragged. Touchpad scrolls are unchanged.
+
 ## Three finger swipe up on the desktop
 
 With the desktop showing (an active desk on the display), a three finger swipe up on the touchpad
@@ -67,13 +77,19 @@ supports window blur and dimmed with a plain scrim where it does not (`overviewS
 The desk in Overview is the screen itself (`BaseContainerInterface.calculateLargeTileSize`), with no
 frame and no "Desktop" chip. Full screen apps are listed among the windows of the display's active
 desk, or of a desk made only for Overview when the display has none
-(`RecentsViewUtils.foldFullscreenTasksIntoDesks`, `DesktopTask.isOnDesk`); a click opens them as full
-screen apps, and closing the desk closes them too. The windows keep the desktop's arrangement
+(`RecentsViewUtils.foldFullscreenTasksIntoDesks`, `DesktopTask.offDeskTaskIds`). A click on one of
+them, or on a stray freeform window folded in by `RecentTasksList`, moves it into the active desk as a
+freeform window, with the desk's other windows, as the taskbar does (`RecentsView.moveTaskToDesktop`);
+closing the desk closes them too. The windows keep the desktop's arrangement
 (`DesktopLayoutConfig.keepDesktopArrangement`): rows from top to bottom, each row left to right as on
 the desktop, a larger window stays larger, and none is shown larger than it is on the screen
 (`maxTaskScale`). Each window has its app icon as a badge on its bottom edge; the title under it and
 the close button at its top right corner show while the window is hovered or focused
-(`TaskHeaderView.setHighlighted`). Clear all sits at the top right corner of the screen. Any swipe up
+(`TaskHeaderView.setHighlighted`). Add desktop and Clear all sit at the top right corner of the
+screen, below the status bar; the carousel's own buttons, laid out beside the desk and off screen,
+are hidden and the carousel does not scroll to its Clear all (`RecentsViewUtils.updateCarouselButtonsForDesks`).
+The desk has no focus or hover border, as it is the whole screen. Overview at its full screen scale
+has no scale to resist when the swipe goes on past it (`AnimatorControllerWithResistance`). Any swipe up
 into Overview from the desktop or a full screen app spreads the windows with the fingers. Other desks
 stay off screen, beside this one.
 

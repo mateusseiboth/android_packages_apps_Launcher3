@@ -786,6 +786,11 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
     }
 
     private void updateAllAppsDivider() {
+        // A PC's apps button draws its own line before the apps, with or without recents, see
+        // PcBar: the divider only sets the recents apart.
+        if (mActivityContext.getPcBar() != null) {
+            return;
+        }
         // Index where All Apps divider would be if it is already in Taskbar.
         final int expectedAllAppsDividerIndex = getExpectedAllAppsDividerIndex();
         if (getChildAt(expectedAllAppsDividerIndex) == mTaskbarDividerContainer) {

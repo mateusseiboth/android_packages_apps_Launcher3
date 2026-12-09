@@ -41,6 +41,14 @@ enum class PcBarMode(
     val bottomGapDp: Int
         get() = if (isFloating) 10 else 0
 
+    /**
+     * Whether Back, Home, Overview and the phone can sit at the bar's start instead of its end
+     * (Settings.Secure pc_nav_buttons_start, #249): the two bars only. The single bar has them at
+     * the start already, and the classic layout keeps them after the status area.
+     */
+    val hasNavSideChoice: Boolean
+        get() = this == DOUBLE || this == DOUBLE_DOCK
+
     /** Whether SystemUI's status window sits inside this bar. */
     val hasStatus: Boolean
         get() = this == SINGLE || this == SINGLE_DOCK || this == CLASSIC

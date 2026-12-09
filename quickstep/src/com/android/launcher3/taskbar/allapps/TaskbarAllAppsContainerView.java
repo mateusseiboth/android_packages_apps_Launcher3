@@ -16,11 +16,16 @@
 package com.android.launcher3.taskbar.allapps;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.view.View;
+import android.view.ViewRootImpl;
 
 import androidx.annotation.Nullable;
 
+import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
 import com.android.launcher3.R;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.taskbar.overlay.TaskbarOverlayContext;
@@ -32,6 +37,8 @@ public class TaskbarAllAppsContainerView extends
         ActivityAllAppsContainerView<TaskbarOverlayContext> {
 
     private @Nullable OnInvalidateHeaderListener mOnInvalidateHeaderListener;
+    // The PC's floating panel: the screen behind it blurred, a blur region of the window.
+    private @Nullable BackgroundBlurDrawable mSheetBlur;
 
     public TaskbarAllAppsContainerView(Context context, AttributeSet attrs) {
         this(context, attrs, 0);
@@ -84,6 +91,40 @@ public class TaskbarAllAppsContainerView extends
         searchLp.setMarginStart(innerPadding);
         searchLp.setMarginEnd(innerPadding);
         getSearchView().setLayoutParams(searchLp);
+    }
+
+    /**
+     * The floating panel blurs only the screen behind it (#248), and fades with the panel. A blur
+     * region goes away on a frame that does not draw it.
+     */
+    @Override
+    protected void drawFloatingSheetBlur(Canvas canvas, RectF bounds, float[] radii) {
+        if (mSheetBlur == null) {
+            ViewRootImpl root = getViewRootImpl();
+            if (root == null) {
+                return;
+            }
+            mSheetBlur = root.createBackgroundBlurDrawable();
+            mSheetBlur.setBlurRadius(
+                    getResources().getDimensionPixelSize(R.dimen.max_depth_blur_radius_enhanced));
+        }
+        // Path radii go clockwise from the top left; the drawable takes TL, TR, BL, BR.
+        mSheetBlur.setCornerRadius(radii[0], radii[2], radii[6], radii[4]);
+        View parent = (View) getParent();
+        float alpha = getAlpha() * (parent != null ? parent.getAlpha() : 1f);
+        mSheetBlur.setAlpha(Math.round(alpha * 255));
+        mSheetBlur.setBounds(Math.round(bounds.left), Math.round(bounds.top),
+                Math.round(bounds.right), Math.round(bounds.bottom));
+        mSheetBlur.draw(canvas);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (mSheetBlur != null) {
+            mSheetBlur.setVisible(false, false);
+            mSheetBlur = null;
+        }
     }
 
     @Override

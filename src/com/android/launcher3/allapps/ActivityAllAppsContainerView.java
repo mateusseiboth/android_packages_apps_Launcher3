@@ -1477,12 +1477,21 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 bottomWithOffset);
         mTmpPath.reset();
         mTmpPath.addRoundRect(mTmpRectF, mBottomSheetCornerRadii, Direction.CW);
+        if (isFloatingSheet() && isBackgroundBlurEnabled()) {
+            drawFloatingSheetBlur(canvas, mTmpRectF, mBottomSheetCornerRadii);
+        }
         canvas.drawPath(mTmpPath, mHeaderPaint);
 
         // TODO (b/414671116): Apply header protection whenever search bar is focused.
         // applyHeaderProtection(canvas, scale, backgroundAlpha, topNoScale, topWithScale,
         //         leftWithScale, rightWithScale);
     }
+
+    /**
+     * Blurs the screen behind the floating panel, in {@code bounds} with the path radii
+     * {@code radii}, instead of the whole screen (#248). Nothing here: the taskbar's panel does it.
+     */
+    protected void drawFloatingSheetBlur(Canvas canvas, RectF bounds, float[] radii) {}
 
     private void applyHeaderProtection(Canvas canvas, float scale, float backgroundAlpha,
             float topNoScale, float topWithScale, float leftWithScale, float rightWithScale) {

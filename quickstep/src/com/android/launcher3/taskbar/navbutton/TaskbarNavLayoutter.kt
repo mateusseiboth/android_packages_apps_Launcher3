@@ -173,20 +173,24 @@ class TaskbarNavLayoutter(
     private fun setupStartContextualButtons(context: TaskbarActivityContext) {
         if (context.deviceProfile.deviceProperties.deviceConfiguration.isGestureMode) return
 
-        repositionStartContainer()
+        repositionStartContainer(context)
         addImeSwitcherIfPresent()
     }
 
-    private fun repositionStartContainer() {
+    private fun repositionStartContainer(context: TaskbarActivityContext) {
         val buttonWidth = resources.getDimensionPixelSize(R.dimen.taskbar_contextual_button_width)
         val margin = resources.getDimensionPixelSize(R.dimen.taskbar_contextual_button_padding)
 
+        // When the two bars of a PC have the buttons at the start, the keyboard switcher goes to
+        // the end, away from them.
+        val pcBar = context.pcBar
+        val isAtEnd = pcBar != null && pcBar.mode.hasNavSideChoice && pcBar.isNavAtStart
         repositionContextualContainer(
             startContextualContainer,
             buttonWidth,
             margin,
             margin,
-            Gravity.START,
+            if (isAtEnd) Gravity.END else Gravity.START,
         )
     }
 
