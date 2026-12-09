@@ -29,6 +29,7 @@ import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
 import com.android.launcher3.R;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.taskbar.overlay.TaskbarOverlayContext;
+import com.android.launcher3.taskbar.pc.PcBar;
 
 import java.util.Optional;
 
@@ -94,6 +95,17 @@ public class TaskbarAllAppsContainerView extends
     }
 
     /**
+     * The floating panel is frosted like the taskbar (#248): the palette's tone, translucent, a
+     * little denser than the bar for its text.
+     */
+    @Override
+    protected int getBackgroundColorOverBlur() {
+        return isFloatingSheet()
+                ? PcBar.glassPanelColor(getContext())
+                : super.getBackgroundColorOverBlur();
+    }
+
+    /**
      * The floating panel blurs only the screen behind it (#248), and fades with the panel. A blur
      * region goes away on a frame that does not draw it.
      */
@@ -105,8 +117,7 @@ public class TaskbarAllAppsContainerView extends
                 return;
             }
             mSheetBlur = root.createBackgroundBlurDrawable();
-            mSheetBlur.setBlurRadius(
-                    getResources().getDimensionPixelSize(R.dimen.max_depth_blur_radius_enhanced));
+            mSheetBlur.setBlurRadius(PcBar.glassBlurRadiusPx(getContext()));
         }
         // Path radii go clockwise from the top left; the drawable takes TL, TR, BL, BR.
         mSheetBlur.setCornerRadius(radii[0], radii[2], radii[6], radii[4]);

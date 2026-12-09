@@ -295,6 +295,8 @@ class PcBar(
             barRect.set(0f, top, canvas.width.toFloat(), bottom)
             drawBlur(canvas, 0f, alpha)
             canvas.drawRect(0f, top, canvas.width.toFloat(), bottom, fillPaint)
+            // The frosted bar has no hairline on top: the blur already sets it apart.
+            if (isGlass) return
             val lineY = top + lineWidthPx / 2
             canvas.drawLine(0f, lineY, canvas.width.toFloat(), lineY, linePaint)
             return
@@ -325,9 +327,12 @@ class PcBar(
         }
         canvas.drawRoundRect(barRect, cornerRadiusPx, cornerRadiusPx, fillPaint)
         fillPaint.clearShadowLayer()
-        val half = lineWidthPx / 2
-        barRect.inset(half, half)
-        canvas.drawRoundRect(barRect, cornerRadiusPx - half, cornerRadiusPx - half, linePaint)
+        // The frosted bar has no outline, only the lines between its groups.
+        if (!isGlass) {
+            val half = lineWidthPx / 2
+            barRect.inset(half, half)
+            canvas.drawRoundRect(barRect, cornerRadiusPx - half, cornerRadiusPx - half, linePaint)
+        }
         val lineTop = top + (barHeightPx - dividerHeightPx) / 2
         for (i in 0 until dividerCount) {
             canvas.drawLine(dividerXs[i], lineTop, dividerXs[i], lineTop + dividerHeightPx, linePaint)
@@ -773,23 +778,39 @@ class PcBar(
         private const val MATERIAL_HOVER_ALPHA = 0x14
         private const val MATERIAL_PRESSED_ALPHA = 0x1F
 
-        // The frosted bar: the same tones and blur as SystemUI's top bar and shade panels
-        // (desktop/PcBarColors.kt, pcGlassColor): change both together.
-        private const val GLASS_ALPHA_LIGHT = 0.80f
-        private const val GLASS_ALPHA_DARK = 0.76f
-        private const val GLASS_BLUR_DP = 30f
+        // The frosted bar and app library: the same tones and blur as SystemUI's top bar and
+        // shade panels (desktop/PcBarColors.kt, PcGlassSurface and PcGlassBlurRadius): change both
+        // together. The library, like the shade panels, is a little denser for its text.
+        private const val GLASS_ALPHA_LIGHT = 0.60f
+        private const val GLASS_ALPHA_DARK = 0.55f
+        private const val GLASS_PANEL_ALPHA_LIGHT = 0.70f
+        private const val GLASS_PANEL_ALPHA_DARK = 0.65f
+        private const val GLASS_BLUR_DP = 48f
         private const val GLASS_LINE_ALPHA = 0x29
         private const val GLASS_CHIP_ALPHA = 0x14
         private const val GLASS_CHIP_HOVER_ALPHA = 0x24
 
         /** The frosted bar's tone: the palette's secondary tone, translucent, light or dark. */
-        private fun glassColor(context: Context): Int {
+        private fun glassColor(context: Context): Int =
+            glassColor(context, GLASS_ALPHA_LIGHT, GLASS_ALPHA_DARK)
+
+        /** The frosted app library's tone: the bar's, a little denser. */
+        @JvmStatic
+        fun glassPanelColor(context: Context): Int =
+            glassColor(context, GLASS_PANEL_ALPHA_LIGHT, GLASS_PANEL_ALPHA_DARK)
+
+        /** The blur radius behind the frosted bar and app library, in pixels. */
+        @JvmStatic
+        fun glassBlurRadiusPx(context: Context): Int =
+            (GLASS_BLUR_DP * context.resources.displayMetrics.density).roundToInt()
+
+        private fun glassColor(context: Context, alphaLight: Float, alphaDark: Float): Int {
             val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             val isDark = nightMode == Configuration.UI_MODE_NIGHT_YES
             val tone =
                 if (isDark) android.R.color.system_accent2_900
                 else android.R.color.system_accent2_50
-            val alpha = if (isDark) GLASS_ALPHA_DARK else GLASS_ALPHA_LIGHT
+            val alpha = if (isDark) alphaDark else alphaLight
             return ColorUtils.setAlphaComponent(context.getColor(tone), (alpha * 255).roundToInt())
         }
 

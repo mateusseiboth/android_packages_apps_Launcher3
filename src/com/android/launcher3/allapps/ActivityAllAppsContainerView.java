@@ -843,8 +843,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     int getBackgroundColor() {
         return isBackgroundBlurEnabled()
-                ? mBottomSheetBackgroundColorOverBlur
+                ? getBackgroundColorOverBlur()
                 : mBottomSheetBackgroundColorBlurFallback;
+    }
+
+    /** The panel's color with the screen behind it blurred: a PC's panel takes its glass tone. */
+    protected int getBackgroundColorOverBlur() {
+        return mBottomSheetBackgroundColorOverBlur;
     }
 
     boolean isBackgroundBlurEnabled() {
