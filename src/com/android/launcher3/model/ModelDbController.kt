@@ -252,7 +252,18 @@ internal constructor(
             // Check if the migration path from source to destination is valid before migrating.
             val sourceGridMigrationOption = from(srcDeviceState.columns, srcDeviceState.rows)
             val destinationGridMigrationOption = from(destDeviceState.columns, destDeviceState.rows)
-            if (
+            if (destDeviceState.deviceType == InvariantDeviceProfile.TYPE_DESKTOP) {
+                // The desktop of a PC follows the display and the chosen icon size, so its grids
+                // are not in GridMigrationOption: it keeps its own layout instead (#223).
+                openHelper = createDatabaseHelper(forMigration = true, destDeviceState.dbFile)
+                gridSizeMigrationLogic.migrateDesktopGrid(
+                    srcDeviceState,
+                    destDeviceState,
+                    openHelper,
+                    oldHelper.writableDatabase,
+                    modelDelegate,
+                )
+            } else if (
                 sourceGridMigrationOption != null &&
                     destinationGridMigrationOption != null &&
                     sourceGridMigrationOption.canMigrate(

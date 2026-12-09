@@ -37,6 +37,14 @@
     <string name="desktop_paste_failed">Some items could not be pasted. Try again.</string>
     <!-- Message when no app opens a file on the desktop. [CHAR LIMIT=80] -->
     <string name="desktop_files_no_app">No app opens this file.</string>
+    <!-- Home setting: the size of the icons on the desktop; the number of rows and columns follows it. [CHAR LIMIT=40] -->
+    <string name="desktop_icon_size_title">Desktop icon size</string>
+    <!-- Choice of the desktop icon size setting. [CHAR LIMIT=20] -->
+    <string name="desktop_icon_size_small">Small</string>
+    <!-- Choice of the desktop icon size setting, the default one. [CHAR LIMIT=20] -->
+    <string name="desktop_icon_size_medium">Medium</string>
+    <!-- Choice of the desktop icon size setting. [CHAR LIMIT=20] -->
+    <string name="desktop_icon_size_large">Large</string>
     <!-- Menu item of a running app on the taskbar: minimizes its window. [CHAR LIMIT=20] -->
     <string name="minimize_app_taskbar">Minimize</string>
 </resources>

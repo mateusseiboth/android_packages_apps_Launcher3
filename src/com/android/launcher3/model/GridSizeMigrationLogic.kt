@@ -16,6 +16,7 @@
 package com.android.launcher3.model
 
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Point
 import android.util.Log
@@ -158,6 +159,58 @@ constructor(
             destDeviceState.writeToPrefs(context)
 
             // Notify if we've migrated successfully
+            modelDelegate.gridMigrationComplete(srcDeviceState, destDeviceState)
+        }
+    }
+
+    /**
+     * Migrates the desktop of a PC to a new grid (#223): its icon size, display size or resolution
+     * changed. The current layout is the source, never a copy left in the target grid's database
+     * from an earlier visit: every item keeps its cell where it still fits and the rest move to
+     * free cells ([DesktopGridReflow]). The taskbar (hotseat) is the same in every desktop grid.
+     */
+    fun migrateDesktopGrid(
+        srcDeviceState: DeviceGridState,
+        destDeviceState: DeviceGridState,
+        target: DatabaseHelper,
+        source: SQLiteDatabase,
+        modelDelegate: ModelDelegate,
+    ) {
+        if (!GridSizeMigrationDBController.needsToMigrate(srcDeviceState, destDeviceState)) {
+            return
+        }
+        FileLog.d(
+            TAG,
+            "Begin desktop grid migration\nsrcDeviceState: $srcDeviceState\n" +
+                "destDeviceState: $destDeviceState",
+        )
+        copyTable(source, TABLE_NAME, target.writableDatabase, TABLE_NAME, context)
+        // The copied ids may be above the ones the helper read when it opened the database.
+        target.updateMaxId(
+            DatabaseUtils.longForQuery(
+                    target.writableDatabase,
+                    "SELECT IFNULL(MAX(${Favorites._ID}), 0) FROM $TABLE_NAME",
+                    null,
+                )
+                .toInt()
+        )
+        try {
+            SQLiteTransaction(target.writableDatabase).use { t ->
+                val moved =
+                    DesktopGridReflow(
+                            destDeviceState.columns,
+                            destDeviceState.rows,
+                            extraItemsProvider.get(),
+                        )
+                        .apply(t.db, TABLE_NAME)
+                t.commit()
+                FileLog.d(TAG, "Desktop grid migration moved $moved items")
+            }
+        } catch (e: Exception) {
+            FileLog.e(TAG, "Error during desktop grid migration", e)
+        } finally {
+            // Save current configuration, so that the migration does not run again.
+            destDeviceState.writeToPrefs(context)
             modelDelegate.gridMigrationComplete(srcDeviceState, destDeviceState)
         }
     }

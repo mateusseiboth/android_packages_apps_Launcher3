@@ -25,5 +25,9 @@
     <string name="desktop_change_wallpaper_label">Alterar plano de fundo</string>
     <string name="desktop_paste_failed">Alguns itens não foram colados. Tente de novo.</string>
     <string name="desktop_files_no_app">Nenhum app abre este arquivo.</string>
+    <string name="desktop_icon_size_title">Tamanho dos ícones da área de trabalho</string>
+    <string name="desktop_icon_size_small">Pequeno</string>
+    <string name="desktop_icon_size_medium">Médio</string>
+    <string name="desktop_icon_size_large">Grande</string>
     <string name="minimize_app_taskbar">Minimizar</string>
 </resources>

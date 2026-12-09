@@ -252,7 +252,7 @@ class GridOption private constructor(ta: TypedArray, displayInfo: LauncherDispla
         return true
     }
 
-    private class GridSize(
+    internal class GridSize(
         val numRows: Int,
         val numColumns: Int,
         val dbFile: String?,
@@ -372,8 +372,12 @@ class GridOption private constructor(ta: TypedArray, displayInfo: LauncherDispla
 
             return displayInfo.context.resources.getXml(gridSizeSpecsId).use { xml ->
                 xml.getRootElement()
-                    .children("GridSize")
+                    .children()
                     .map {
+                        if (it.name == AutoGridSize.TAG_NAME) {
+                            return@map AutoGridSize.parse(it, displayInfo, minSize)
+                        }
+                        if (it.name != "GridSize") return@map null
                         val ta = it.obtainAttrs(displayInfo.context, R.styleable.GridSize)
 
                         val minDeviceWidthPx =

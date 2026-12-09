@@ -92,6 +92,13 @@
         <intent android:action="android.settings.ACTION_CONTENT_SUGGESTIONS_SETTINGS" />
     </androidx.preference.PreferenceScreen>
 
+    <!-- Filled and backed by DesktopIconSize: the desktop grid options of a PC. -->
+    <ListPreference
+        android:key="pref_desktop_icon_size"
+        android:title="@string/desktop_icon_size_title"
+        android:persistent="true"
+        app:useSimpleSummaryProvider="true" />
+
     <SwitchPreferenceCompat
         android:key="pref_desktop_show_labels"
         android:title="@string/desktop_show_labels"

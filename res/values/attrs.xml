@@ -181,6 +181,21 @@
         <attr name="defaultLayoutId"/>
     </declare-styleable>
 
+    <!-- A grid that follows the display: as many cells of columnPitchDp by rowPitchDp as fit the
+         landscape display, in dp at its current density, less reservedWidthDp and
+         reservedHeightDp. Used by the desktop of a PC. -->
+    <declare-styleable name="AutoGridSize">
+        <attr name="columnPitchDp" format="float"/>
+        <attr name="rowPitchDp" format="float"/>
+        <attr name="reservedWidthDp" format="float"/>
+        <attr name="reservedHeightDp" format="float"/>
+        <attr name="minGridColumns" format="integer"/>
+        <attr name="maxGridColumns" format="integer"/>
+        <attr name="minGridRows" format="integer"/>
+        <attr name="maxGridRows" format="integer"/>
+        <attr name="defaultLayoutId"/>
+    </declare-styleable>
+
     <declare-styleable name="GridDisplayOption">
         <attr name="name" format="string" />
         <attr name="gridTitle" format="string" />

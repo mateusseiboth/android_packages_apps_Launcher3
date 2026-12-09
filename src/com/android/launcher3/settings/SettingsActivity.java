@@ -386,6 +386,8 @@ public class SettingsActivity extends FragmentActivity
                     ListPreference list = (ListPreference) preference;
                     list.setValue(list.getPreferenceDataStore().getString(list.getKey(), "last"));
                     return true;
+                case DesktopIconSize.KEY:
+                    return DesktopIconSize.bind((ListPreference) preference);
                 case KEY_TRUST_APPS:
                     preference.setOnPreferenceClickListener(p -> {
                         LineageUtils.showLockScreen(getActivity(),

@@ -318,11 +318,67 @@
 
     </grid-option>
 
-    <!-- The desktop of a PC: a grid of small cells, like a computer's desktop, its rows and
-         columns by display size (grid_size_desktop). Cells near 96dp, 48dp icons, 12sp labels;
-         the hotseat is the taskbar. -->
+    <!-- The desktop of a PC: a grid of cells, like a computer's desktop. Its rows and columns follow
+         the display size and the display's dp (AutoGridSize in grid_size_desktop*), and the home
+         settings pick one of three icon sizes: desktop_small, desktop (medium, the default) and
+         desktop_large, listed in this order in the settings. The hotseat is the taskbar, the
+         same in the three. -->
+
+    <!-- Small icons: 80dp cells, 40dp icons, 11sp labels. -->
+    <grid-option
+        launcher:name="desktop_small"
+        launcher:gridTitle="@string/desktop_icon_size_small"
+        launcher:gridSizeSpecsId="@xml/grid_size_desktop_small"
+        launcher:numRows="10"
+        launcher:numColumns="16"
+        launcher:numSearchContainerColumns="3"
+        launcher:numFolderRows="3"
+        launcher:numFolderColumns="3"
+        launcher:numHotseatIcons="10"
+        launcher:numExtendedHotseatIcons="24"
+        launcher:numAllAppsColumns="6"
+        launcher:isScalable="true"
+        launcher:inlineNavButtonsEndSpacing="@dimen/taskbar_button_margin_desktop"
+        launcher:devicePaddingId="@xml/paddings_6x5"
+        launcher:dbFile="launcher_16_by_10.db"
+        launcher:defaultLayoutId="@xml/default_workspace_desktop"
+        launcher:deviceCategory="desktop" >
+
+        <display-option
+            launcher:name="Desktop small icons"
+            launcher:minWidthDps="900"
+            launcher:minHeightDps="820"
+            launcher:minCellHeight="80"
+            launcher:minCellWidth="80"
+            launcher:minCellHeightLandscape="80"
+            launcher:minCellWidthLandscape="80"
+            launcher:iconImageSize="40"
+            launcher:iconTextSize="11"
+            launcher:borderSpaceHorizontal="12"
+            launcher:borderSpaceVertical="12"
+            launcher:borderSpaceLandscapeHorizontal="32"
+            launcher:borderSpaceLandscapeVertical="12"
+            launcher:horizontalMargin="16"
+            launcher:horizontalMarginLandscape="32"
+            launcher:allAppsCellWidth="104"
+            launcher:allAppsCellHeight="88"
+            launcher:allAppsCellWidthLandscape="104"
+            launcher:allAppsCellHeightLandscape="88"
+            launcher:allAppsIconSize="48"
+            launcher:allAppsIconTextSize="14"
+            launcher:allAppsBorderSpaceHorizontal="8"
+            launcher:allAppsBorderSpaceVertical="16"
+            launcher:allAppsBorderSpaceLandscape="12"
+            launcher:hotseatBarBottomSpace="76"
+            launcher:hotseatBarBottomSpaceLandscape="40"
+            launcher:canBeDefault="false" />
+
+    </grid-option>
+
+    <!-- Medium icons: 96dp cells, 48dp icons, 12sp labels. -->
     <grid-option
         launcher:name="desktop"
+        launcher:gridTitle="@string/desktop_icon_size_medium"
         launcher:gridSizeSpecsId="@xml/grid_size_desktop"
         launcher:numRows="8"
         launcher:numColumns="10"
@@ -367,6 +423,57 @@
             launcher:hotseatBarBottomSpace="76"
             launcher:hotseatBarBottomSpaceLandscape="40"
             launcher:canBeDefault="true" />
+
+    </grid-option>
+
+    <!-- Large icons: 128dp cells, 64dp icons, 14sp labels. -->
+    <grid-option
+        launcher:name="desktop_large"
+        launcher:gridTitle="@string/desktop_icon_size_large"
+        launcher:gridSizeSpecsId="@xml/grid_size_desktop_large"
+        launcher:numRows="6"
+        launcher:numColumns="8"
+        launcher:numSearchContainerColumns="3"
+        launcher:numFolderRows="3"
+        launcher:numFolderColumns="3"
+        launcher:numHotseatIcons="10"
+        launcher:numExtendedHotseatIcons="24"
+        launcher:numAllAppsColumns="6"
+        launcher:isScalable="true"
+        launcher:inlineNavButtonsEndSpacing="@dimen/taskbar_button_margin_desktop"
+        launcher:devicePaddingId="@xml/paddings_6x5"
+        launcher:dbFile="launcher_8_by_6.db"
+        launcher:defaultLayoutId="@xml/default_workspace_desktop"
+        launcher:deviceCategory="desktop" >
+
+        <display-option
+            launcher:name="Desktop large icons"
+            launcher:minWidthDps="900"
+            launcher:minHeightDps="820"
+            launcher:minCellHeight="128"
+            launcher:minCellWidth="128"
+            launcher:minCellHeightLandscape="128"
+            launcher:minCellWidthLandscape="128"
+            launcher:iconImageSize="64"
+            launcher:iconTextSize="14"
+            launcher:borderSpaceHorizontal="20"
+            launcher:borderSpaceVertical="20"
+            launcher:borderSpaceLandscapeHorizontal="96"
+            launcher:borderSpaceLandscapeVertical="16"
+            launcher:horizontalMargin="32"
+            launcher:horizontalMarginLandscape="48"
+            launcher:allAppsCellWidth="104"
+            launcher:allAppsCellHeight="88"
+            launcher:allAppsCellWidthLandscape="104"
+            launcher:allAppsCellHeightLandscape="88"
+            launcher:allAppsIconSize="48"
+            launcher:allAppsIconTextSize="14"
+            launcher:allAppsBorderSpaceHorizontal="8"
+            launcher:allAppsBorderSpaceVertical="16"
+            launcher:allAppsBorderSpaceLandscape="12"
+            launcher:hotseatBarBottomSpace="76"
+            launcher:hotseatBarBottomSpaceLandscape="40"
+            launcher:canBeDefault="false" />
 
     </grid-option>
 
