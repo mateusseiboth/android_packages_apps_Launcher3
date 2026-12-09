@@ -2873,7 +2873,13 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     @Override
     public void showPopupMenuForIcon(View icon) {
         setTaskbarWindowFullscreen(true, TASKBAR_WINDOW_ICON_POPUP_MENU);
-        icon.post(() -> mControllers.taskbarPopupController.show(icon));
+        icon.post(() -> {
+            // No menu for this icon (a window whose app isn't found, or one already open): give the
+            // screen back, or the full screen taskbar window keeps every click from the apps.
+            if (mControllers.taskbarPopupController.show(icon) == null && mVisiblePopupCount == 0) {
+                setTaskbarWindowFullscreen(false, TASKBAR_WINDOW_ICON_POPUP_MENU);
+            }
+        });
     }
 
     public void launchKeyboardFocusedTask() {
