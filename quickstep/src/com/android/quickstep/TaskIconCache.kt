@@ -35,6 +35,7 @@ import com.android.launcher3.icons.BaseIconFactory.IconOptions
 import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.IconCache
 import com.android.launcher3.icons.cache.AppInfoCachingLogic
+import com.android.launcher3.model.LinuxApps
 import com.android.launcher3.pm.UserCache
 import com.android.launcher3.util.CancellableTask
 import com.android.launcher3.util.DaggerSingletonTracker
@@ -236,7 +237,11 @@ constructor(
                         task.key.userId,
                         task.taskDescription,
                     ),
-                    Utilities.trim(activityInfo.loadLabel(context.packageManager)),
+                    // A Linux window is named after its Linux app, not after PcWayland.
+                    Utilities.trim(
+                        LinuxApps.labelOf(context, key.baseIntent, UserHandle.of(key.userId))
+                            ?: activityInfo.loadLabel(context.packageManager)
+                    ),
                 )
             })
             .also { bitmapInfoCache.put(task.key, it) }

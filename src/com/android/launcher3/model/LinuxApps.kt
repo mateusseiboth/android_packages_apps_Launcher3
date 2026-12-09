@@ -18,6 +18,7 @@ package com.android.launcher3.model
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.os.Bundle
@@ -26,6 +27,7 @@ import com.android.launcher3.LauncherModel.ModelUpdateTask
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS
 import com.android.launcher3.icons.IconCache
 import com.android.launcher3.model.data.AppInfo
+import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.shortcuts.ShortcutKey
 import com.android.launcher3.shortcuts.ShortcutRequest
@@ -41,6 +43,13 @@ object LinuxApps {
     const val PACKAGE = "org.lineageos.pcwayland"
     const val CATEGORY = "org.lineageos.pcwayland.category.LINUX_APP"
     private const val CLASS_PREFIX = "linux:"
+
+    /**
+     * Every Linux window is a task of PcWayland's package. PcWayland names the window's Linux app in
+     * the identifier of the task's intent (WindowHub): this prefix, then the app's shortcut id, or the
+     * window's Wayland app_id when no launcher entry matches it.
+     */
+    private const val TASK_PREFIX = "org.lineageos.pcwayland.app:"
 
     /** PcWayland's launcher activities: they hold the shortcuts, the person sees the apps instead. */
     @JvmStatic
@@ -71,6 +80,36 @@ object LinuxApps {
             ?.startShortcut(PACKAGE, info.shortcutId, null, options, info.user) ?: return false
         return true
     }
+
+    /**
+     * The app a Linux window's task belongs to, as "<package>/<shortcut id or app_id>", or null for a
+     * task that is no Linux window. The taskbar tells the Linux apps apart by it.
+     */
+    @JvmStatic
+    fun appKeyOf(taskIntent: Intent?): String? = linuxAppOf(taskIntent)?.let(::keyOf)
+
+    /** The same key for a Linux app's launcher item (All Apps entry or pinned shortcut), or null. */
+    @JvmStatic
+    fun appKeyOf(item: ItemInfo?): String? =
+        item?.takeIf { it.targetPackage == PACKAGE }
+            ?.intent?.getStringExtra(ShortcutKey.EXTRA_SHORTCUT_ID)
+            ?.let(::keyOf)
+
+    /** The name of a Linux window's app, as its launcher entry shows it. Blocking: asks the shortcut service. */
+    @JvmStatic
+    fun labelOf(context: Context, taskIntent: Intent?, user: UserHandle): CharSequence? {
+        val id = linuxAppOf(taskIntent) ?: return null
+        return ShortcutRequest(context, user).forPackage(PACKAGE, id)
+            .query(ShortcutRequest.PUBLISHED)
+            .firstOrNull()?.shortLabel
+    }
+
+    private fun linuxAppOf(taskIntent: Intent?): String? =
+        taskIntent?.takeIf { it.component?.packageName == PACKAGE }
+            ?.identifier?.takeIf { it.startsWith(TASK_PREFIX) }
+            ?.removePrefix(TASK_PREFIX)
+
+    private fun keyOf(linuxApp: String) = "$PACKAGE/$linuxApp"
 
     /** The component that keys a Linux app in All Apps (it names no activity). */
     fun componentOf(shortcutId: String) = ComponentName(PACKAGE, CLASS_PREFIX + shortcutId)

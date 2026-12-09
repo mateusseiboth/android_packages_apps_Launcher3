@@ -51,16 +51,12 @@ class CloseAppTaskbarShortcut<T>(
     }
 
     /**
-     * Finds and closes all instances of the application specified by [itemInfo] by matching package
-     * and user ID to recent tasks.
+     * Finds and closes all instances of the application specified by [itemInfo] by matching its app
+     * (package and user, or the Linux app: [TaskbarApp]) to recent tasks.
      */
     private fun findAndCloseAppInstances(itemInfo: ItemInfo?) {
         itemInfo ?: return
-        val targetPackage = itemInfo.targetPackage
-        val targetUserId = itemInfo.user.identifier
-        val isTargetPackageTask: (Task) -> Boolean = { task ->
-            task.key?.packageName == targetPackage && task.key?.userId == targetUserId
-        }
+        val isTargetPackageTask: (Task) -> Boolean = { task -> task.isAppOf(itemInfo) }
         recentsModel.getTasks { tasks ->
             val allUniqueTasks =
                 tasks.filterIsInstance<DesktopTask>().flatMap { it.tasks }.distinctBy { it.key.id }

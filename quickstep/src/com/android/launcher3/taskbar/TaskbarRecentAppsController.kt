@@ -158,19 +158,15 @@ class TaskbarRecentAppsController(
      * [RunningAppState.MINIMIZED] over [RunningAppState.NOT_RUNNING].
      */
     fun getTaskbarItemState(itemInfo: ItemInfo?): TaskState {
-        val packageName =
-            itemInfo?.getTargetPackage() ?: return TaskState(RunningAppState.NOT_RUNNING)
-        return getTaskbarTaskState(packageName, itemInfo.user.identifier)
+        itemInfo?.getTargetPackage() ?: return TaskState(RunningAppState.NOT_RUNNING)
+        return getTaskbarTaskState(itemInfo)
     }
 
-    private fun getTaskbarTaskState(packageName: String, userId: Int): TaskState {
+    private fun getTaskbarTaskState(itemInfo: ItemInfo): TaskState {
         if (taskbarRunningTasks.isEmpty()) {
             return TaskState(RunningAppState.NOT_RUNNING)
         }
-        val appTasks =
-            taskbarRunningTasks
-                .flatMap { it.tasks }
-                .filter { task -> packageName == task.key.packageName && task.key.userId == userId }
+        val appTasks = taskbarRunningTasks.flatMap { it.tasks }.filter { task -> task.isAppOf(itemInfo) }
         val runningTask = appTasks.find { getRunningAppState(it.key.id) == RunningAppState.RUNNING }
         if (runningTask != null) {
             return TaskState(RunningAppState.RUNNING, runningTask.key.id)
@@ -185,12 +181,10 @@ class TaskbarRecentAppsController(
 
     /** Returns the open tasks (windows) of the app represented by [itemInfo]. */
     fun getTasksOfItem(itemInfo: ItemInfo?): List<Task> {
-        val packageName = itemInfo?.getTargetPackage() ?: return emptyList()
+        itemInfo?.getTargetPackage() ?: return emptyList()
         return taskbarRunningTasks
             .flatMap { it.tasks }
-            .filter {
-                it.key.packageName == packageName && it.key.userId == itemInfo.user.identifier
-            }
+            .filter { it.isAppOf(itemInfo) }
             .filter { getRunningAppState(it.key.id) != RunningAppState.NOT_RUNNING }
             .distinctBy { it.key.id }
     }
@@ -206,22 +200,18 @@ class TaskbarRecentAppsController(
 
     /** Returns the single task (i.e., fullscreen) represented by the given [itemInfo]. */
     fun getSingleTask(itemInfo: ItemInfo?): SingleTask? {
-        val packageName = itemInfo?.targetPackage ?: return null
-        return allRecentTasks.find { task ->
-            task is SingleTask &&
-                packageName == task.task.key.packageName &&
-                task.task.key.userId == itemInfo.user.identifier
-        } as? SingleTask
+        itemInfo?.targetPackage ?: return null
+        return allRecentTasks.find { task -> task is SingleTask && task.task.isAppOf(itemInfo) }
+            as? SingleTask
     }
 
     /** Returns the non-desktop task represented by the given [itemInfo]. */
     fun getNonDesktopTask(itemInfo: ItemInfo?): Task? {
-        val packageName = itemInfo?.targetPackage ?: return null
-        val userId = itemInfo.user.identifier
+        itemInfo?.targetPackage ?: return null
         return allRecentTasks
             .filterNot { it is DesktopTask }
             .flatMap { it.tasks }
-            .find { task -> packageName == task.key.packageName && userId == task.key.userId }
+            .find { task -> task.isAppOf(itemInfo) }
     }
 
     @VisibleForTesting
@@ -562,8 +552,8 @@ class TaskbarRecentAppsController(
 
         val newShownTasks =
             if (Flags.enableMultiInstanceMenuTaskbar()) {
-                val deduplicatedRunningTasks =
-                    runningTasks.distinctBy { Pair(it.task.key.packageName, it.task.key.userId) }
+                // One icon per app; each Linux app is an app of its own (TaskbarApp).
+                val deduplicatedRunningTasks = runningTasks.distinctBy { TaskbarApp.of(it.task) }
                 val activityContext = controllers.taskbarActivityContext
 
                 shownTasks
@@ -571,12 +561,7 @@ class TaskbarRecentAppsController(
                         it is SingleTask &&
                             it.task.key.id in deduplicatedRunningTasks.map { it.task.key.id } &&
                             (!canPinAppWithContextMenu(activityContext) ||
-                                shownHotseatItems.none { hotseatItem ->
-                                    it.containsPackage(
-                                        hotseatItem.targetPackage,
-                                        hotseatItem.user.identifier,
-                                    )
-                                })
+                                shownHotseatItems.none { hotseatItem -> it.containsApp(hotseatItem) })
                     }
                     .toMutableList()
                     .apply {
@@ -585,10 +570,7 @@ class TaskbarRecentAppsController(
                                 val currentTaskKey = currentTask.task.key
                                 currentTaskKey.id !in shownTaskIds &&
                                     shownHotseatItems.none { hotseatItem ->
-                                        currentTask.containsPackage(
-                                            hotseatItem.targetPackage,
-                                            hotseatItem.user.identifier,
-                                        )
+                                        currentTask.containsApp(hotseatItem)
                                     }
                             }
                         )
@@ -642,10 +624,7 @@ class TaskbarRecentAppsController(
             groupTasks.filter { groupTask ->
                 // Keep tasks that are group tasks or unique package name/user combinations
                 when (groupTask) {
-                    is SingleTask ->
-                        shownHotseatItems.none {
-                            groupTask.containsPackage(it.targetPackage, it.user.identifier)
-                        }
+                    is SingleTask -> shownHotseatItems.none { groupTask.containsApp(it) }
                     is SplitTask ->
                         shownHotseatItems.filterIsInstance<AppPairInfo>().none {
                             val firstPackage = it.getFirstApp().targetPackage
@@ -659,10 +638,10 @@ class TaskbarRecentAppsController(
                 }
             }
         } else {
-            val hotseatPackages = shownHotseatItems.map { it.targetPackage }
+            val hotseatApps = shownHotseatItems.map { TaskbarApp.of(it).key }
             groupTasks.filter { groupTask ->
                 when (groupTask) {
-                    is SingleTask -> hotseatPackages.none { groupTask.containsPackage(it) }
+                    is SingleTask -> TaskbarApp.of(groupTask.task).key !in hotseatApps
 
                     else -> true
                 }
@@ -671,7 +650,7 @@ class TaskbarRecentAppsController(
     }
 
     /**
-     * Returns the hotseat items updated so that any item that points to a package+user with a
+     * Returns the hotseat items updated so that any item that points to an app (TaskbarApp) with a
      * running task also references that task.
      */
     private fun updateHotseatItemsFromRunningTasks(
@@ -685,10 +664,7 @@ class TaskbarRecentAppsController(
                 val foundTask =
                     groupTasks
                         .flatMap { it.tasks }
-                        .find { task ->
-                            task.key.packageName == itemInfo.targetPackage &&
-                                task.key.userId == itemInfo.user.identifier
-                        } ?: return@map itemInfo
+                        .find { task -> task.isAppOf(itemInfo) } ?: return@map itemInfo
                 TaskItemInfo(foundTask.key.id, itemInfo as WorkspaceItemInfo)
             }
         }

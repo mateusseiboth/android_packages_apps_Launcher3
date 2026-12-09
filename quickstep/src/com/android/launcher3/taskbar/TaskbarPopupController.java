@@ -47,6 +47,7 @@ import com.android.launcher3.LauncherModel;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.allapps.AllAppsStore;
 import com.android.launcher3.folder.FolderIcon;
+import com.android.launcher3.model.LinuxApps;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.TaskItemInfo;
@@ -247,8 +248,11 @@ public class TaskbarPopupController implements TaskbarControllers.LoggableTaskba
             itemInfo = item;
         } else if (icon.getTag() instanceof SingleTask task) {
             Task.TaskKey key = task.getTask().getKey();
-            AppInfo appInfo = getApp(
-                    new ComponentKey(key.getComponent(), UserHandle.of(key.userId)));
+            // A Linux window's component is PcWayland's: its app is the Linux app it names.
+            AppInfo appInfo = LinuxApps.appKeyOf(key.baseIntent) != null
+                    ? TaskbarApp.findApp(task.getTask(),
+                            mContext.getActivityComponent().getAppsStore().getApps())
+                    : getApp(new ComponentKey(key.getComponent(), UserHandle.of(key.userId)));
             if (appInfo != null) {
                 WorkspaceItemInfo wif = appInfo.makeWorkspaceItem(icon.getContext());
                 itemInfo = SingleTask.Companion.createTaskItemInfo(task, wif);

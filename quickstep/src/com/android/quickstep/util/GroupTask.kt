@@ -23,6 +23,7 @@ import com.android.launcher3.model.data.AppPairInfo
 import com.android.launcher3.model.data.TaskItemInfo
 import com.android.launcher3.model.data.WorkspaceItemFactory
 import com.android.launcher3.model.data.WorkspaceItemInfo
+import com.android.launcher3.taskbar.TaskbarApp
 import com.android.launcher3.views.ActivityContext
 import com.android.quickstep.views.TaskViewType
 import com.android.systemui.shared.recents.model.Task
@@ -103,16 +104,8 @@ class SingleTask(task: Task) :
     override fun makeWorkspaceItem(context: Context): WorkspaceItemInfo? {
         val activityContext: ActivityContext = ActivityContext.lookupContext(context)
         val allApps: Array<AppInfo> = activityContext.activityComponent.appsStore.apps
-        val taskUser = UserHandle.of(task.key.userId)
-        val taskComponentName = task.key.component
-
-        val foundAppInfo =
-            allApps.firstOrNull { it.user == taskUser && it.targetComponent == taskComponentName }
-                ?: allApps.firstOrNull {
-                    it.user == taskUser && it.targetPackage == taskComponentName.packageName
-                }
-
-        return foundAppInfo?.makeWorkspaceItem(context)
+        // The task's own activity, else its app; a Linux window pins its own Linux app (TaskbarApp).
+        return TaskbarApp.findApp(task, allApps)?.makeWorkspaceItem(context)
     }
 }
 

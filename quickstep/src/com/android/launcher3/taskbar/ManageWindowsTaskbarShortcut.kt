@@ -62,11 +62,8 @@ class ManageWindowsTaskbarShortcut<T>(
     private val recentsModel = RecentsModel.INSTANCE[controllers.taskbarActivityContext]
 
     override fun onClick(v: View?) {
-        val targetPackage = itemInfo?.getTargetPackage()
-        val targetUserId = itemInfo?.user?.identifier
-        val isTargetPackageTask: (Task) -> Boolean = { task ->
-            task.key?.packageName == targetPackage && task.key.userId == targetUserId
-        }
+        // The windows of this app only: a Linux app's, not every window of PcWayland (TaskbarApp).
+        val isTargetPackageTask: (Task) -> Boolean = { task -> task.isAppOf(itemInfo) }
 
         recentsModel.getTasks { tasks ->
             val desktopTask = tasks.filterIsInstance<DesktopTask>().firstOrNull()
