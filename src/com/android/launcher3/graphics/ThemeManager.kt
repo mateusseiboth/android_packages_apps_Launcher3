@@ -17,6 +17,9 @@
 package com.android.launcher3.graphics
 
 import android.content.Context
+import android.content.Intent.ACTION_PACKAGE_ADDED
+import android.content.Intent.ACTION_PACKAGE_CHANGED
+import android.content.Intent.ACTION_PACKAGE_REMOVED
 import android.content.res.Resources
 import androidx.annotation.AnyThread
 import com.android.launcher3.LauncherPrefChangeListener
@@ -35,6 +38,7 @@ import com.android.launcher3.graphics.theme.ThemePreference
 import com.android.launcher3.graphics.theme.ThemePreference.Companion.MONO_THEME_VALUE
 import com.android.launcher3.icons.DotRenderer.IconShapeInfo
 import com.android.launcher3.icons.GraphicsUtils.generateIconShape
+import com.android.launcher3.icons.IconPack
 import com.android.launcher3.icons.IconShape
 import com.android.launcher3.icons.IconThemeController
 import com.android.launcher3.shapes.IconShapeModel.Companion.DEFAULT_ICON_RADIUS
@@ -45,6 +49,7 @@ import com.android.launcher3.util.ListenableRef
 import com.android.launcher3.util.LooperExecutor
 import com.android.launcher3.util.MutableListenableRef
 import com.android.launcher3.util.SafeCloseable
+import com.android.launcher3.util.SimpleBroadcastReceiver
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import javax.inject.Named
@@ -101,14 +106,33 @@ constructor(
         lifecycle.addCloseable(overlayChangeHandler.addCallback { verifyIconState() })
 
         val prefListener = LauncherPrefChangeListener {
-            if (it == PREF_ICON_SHAPE.sharedPrefKey) verifyIconState()
+            if (it == PREF_ICON_SHAPE.sharedPrefKey || it == PREF_ICON_PACK.sharedPrefKey) {
+                verifyIconState()
+            }
         }
-        prefs.addListener(prefListener, PREF_ICON_SHAPE)
+        prefs.addListener(prefListener, PREF_ICON_SHAPE, PREF_ICON_PACK)
         lifecycle.addCloseable(themePreference.forEach(mainExecutor) { verifyIconState() })
         lifecycle.addCloseable {
-            prefs.removeListener(prefListener, PREF_ICON_SHAPE)
+            prefs.removeListener(prefListener, PREF_ICON_SHAPE, PREF_ICON_PACK)
             iconState.closeController()
         }
+
+        // The chosen icon pack updated or uninstalled: its icons change or the system's return.
+        lifecycle.addCloseable(
+            SimpleBroadcastReceiver(context, mainExecutor) {
+                    if (it.data?.schemeSpecificPart == prefs.get(PREF_ICON_PACK)) {
+                        verifyIconState()
+                    }
+                }
+                .register(
+                    SimpleBroadcastReceiver.packageFilter(
+                        null,
+                        ACTION_PACKAGE_ADDED,
+                        ACTION_PACKAGE_CHANGED,
+                        ACTION_PACKAGE_REMOVED,
+                    )
+                )
+        )
     }
 
     private fun verifyIconState() {
@@ -116,7 +140,9 @@ constructor(
         val oldState = iconState
         if (newState == oldState) return
         val hasThemedChanged =
-            newState.themeCode != oldState.themeCode || newState.isCircle != oldState.isCircle
+            newState.themeCode != oldState.themeCode ||
+                newState.isCircle != oldState.isCircle ||
+                newState.iconPackKey != oldState.iconPackKey
         iconState = newState
         if (hasThemedChanged) {
             // trigger listeners only for theme change, not shape change
@@ -192,6 +218,15 @@ constructor(
                 themeKey?.run { iconThemeFactories[factoryId]?.createController(themeId) }
             }
 
+        val iconPackName = prefs.get(PREF_ICON_PACK)
+        val iconPackKey = IconPack.stateKey(context, iconPackName)
+        val iconPack =
+            when {
+                iconPackKey.isEmpty() -> null
+                oldState != null && oldState.iconPackKey == iconPackKey -> oldState.iconPack
+                else -> IconPack(context, iconPackName)
+            }
+
         return IconState(
             iconMask = iconMask,
             folderRadius = folderRadius,
@@ -201,6 +236,8 @@ constructor(
             shapeRadius = shapeModel?.shapeRadius ?: DEFAULT_ICON_RADIUS,
             themeCode = themeCode,
             fileShape = fileShape,
+            iconPackKey = iconPackKey,
+            iconPack = iconPack,
         )
     }
 
@@ -215,6 +252,9 @@ constructor(
         val folderShape: ShapeDelegate,
         val shapeRadius: Float,
         val fileShape: ShapeDelegate,
+        /* The chosen icon pack's package and version, empty without one: part of the theme */
+        val iconPackKey: String = "",
+        val iconPack: IconPack? = null,
     ) {
         val iconShapeInfo = IconShapeInfo.fromPath(iconShape.getPath(), DEFAULT_PATH_SIZE_INT)
     }
@@ -234,6 +274,8 @@ constructor(
 
         @JvmField val INSTANCE = DaggerSingletonObject(LauncherAppComponent::getThemeManager)
         @JvmField val PREF_ICON_SHAPE = backedUpItem("icon_shape_model", "")
+        /** The package of the chosen icon pack, empty for the system icons. */
+        @JvmField val PREF_ICON_PACK = backedUpItem("pref_icon_pack", "")
 
         @JvmField val DEFAULT_SHAPE_DELEGATE = pickBestShape(shapeStr = "")
 

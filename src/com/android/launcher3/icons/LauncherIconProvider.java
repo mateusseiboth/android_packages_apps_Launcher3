@@ -15,9 +15,13 @@
  */
 package com.android.launcher3.icons;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.ComponentInfo;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
+import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.Log;
@@ -67,10 +71,31 @@ public class LauncherIconProvider extends IconProvider {
     }
 
     @Override
+    public Drawable getIcon(ComponentInfo info, int iconDpi) {
+        IconPack pack = mThemeManager.getIconState().getIconPack();
+        if (pack == null) {
+            return super.getIcon(info, iconDpi);
+        }
+        return pack.getIcon(new ComponentName(info.packageName, info.name), iconDpi,
+                () -> super.getIcon(info, iconDpi));
+    }
+
+    @Override
+    public Drawable getIcon(ApplicationInfo info, int iconDpi) {
+        IconPack pack = mThemeManager.getIconState().getIconPack();
+        if (pack == null) {
+            return super.getIcon(info, iconDpi);
+        }
+        return pack.getIcon(info.packageName, iconDpi, () -> super.getIcon(info, iconDpi));
+    }
+
+    @Override
     public void updateSystemState() {
         super.updateSystemState();
+        // The icon pack is part of the theme: choosing another one makes every cached icon stale.
         mSystemState = mSystemState.withTheme(
-                mThemeManager.getIconState().getThemeCode(),
+                mThemeManager.getIconState().getThemeCode()
+                        + mThemeManager.getIconState().getIconPackKey(),
                 mThemeManager.getIconState().isCircle());
     }
 

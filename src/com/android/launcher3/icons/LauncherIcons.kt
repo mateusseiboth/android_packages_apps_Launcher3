@@ -48,8 +48,10 @@ internal constructor(
         context,
         idp.fillResIconDpi,
         idp.iconBitmapSize,
-        /* drawFullBleedIcons */ Flags.enableLauncherIconShapes(),
-        themeManager.themeController,
+        // An icon pack's icons keep their own shape, and are not themed.
+        /* drawFullBleedIcons */ Flags.enableLauncherIconShapes() &&
+            themeManager.iconState.iconPack == null,
+        themeManager.themeController.takeIf { themeManager.iconState.iconPack == null },
     ),
     AutoCloseable {
 
