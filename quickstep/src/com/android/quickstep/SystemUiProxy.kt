@@ -536,6 +536,12 @@ constructor(
             systemUiProxy?.toggleQuickSettingsPanel()
         }
 
+    /** Opens CapivaConnect's phone panel next to the taskbar's button at [bounds], or closes it. */
+    fun togglePhoneHub(displayId: Int, bounds: Rect) =
+        executeWithErrorLog({ "Failed call togglePhoneHub" }) {
+            systemUiProxy?.togglePhoneHub(displayId, bounds)
+        }
+
     //
     // Pip
     //

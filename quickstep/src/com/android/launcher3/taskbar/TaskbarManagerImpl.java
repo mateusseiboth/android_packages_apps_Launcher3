@@ -375,6 +375,13 @@ public class TaskbarManagerImpl {
                         v -> onSettingChanged(v, TaskbarActivityContext::isBarDockSetting));
         cleanupTasks.addCloseable(getTaskbarUiThread(), barDockSafeCloseable);
 
+        // CapivaConnect's button comes and goes with its main switch.
+        var phoneHubSafeCloseable = settingsCache
+                .getListenableRef(TaskbarActivityContext.URI_CAPIVA_CONNECT)
+                .forEach(getTaskbarUiThread(),
+                        v -> onSettingChanged(v, TaskbarActivityContext::isPhoneHubSetting));
+        cleanupTasks.addCloseable(getTaskbarUiThread(), phoneHubSafeCloseable);
+
         // SystemUI says how wide its status area is once it is laid out: the icons make room for it.
         ContentObserver statusWidthObserver = new ContentObserver(getTaskbarUiThread().getHandler()) {
             @Override

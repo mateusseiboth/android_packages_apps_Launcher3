@@ -14,7 +14,7 @@
      limitations under the License.
 -->
 <!-- The desktop of a PC (desktop form factor): its files, its menus and the apps sent to it. -->
-<resources>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <!-- Menu item of an app wherever apps are listed: puts the app on the desktop. [CHAR LIMIT=40] -->
     <string name="send_to_desktop_label">Send to desktop</string>
     <!-- Menu item of an app on the desktop: takes it off the desktop. [CHAR LIMIT=40] -->
@@ -47,4 +47,12 @@
     <string name="desktop_icon_size_large">Large</string>
     <!-- Menu item of a running app on the taskbar: minimizes its window. [CHAR LIMIT=20] -->
     <string name="minimize_app_taskbar">Minimize</string>
+    <!-- Name and tooltip of CapivaConnect's button on the taskbar, which opens the phone panel. [CHAR LIMIT=40] -->
+    <string name="pc_phone_hub_label">CapivaConnect</string>
+    <!-- Tooltip of CapivaConnect's button on the taskbar while the phone is connected: its battery. [CHAR LIMIT=60] -->
+    <string name="pc_phone_hub_battery">CapivaConnect: phone at <xliff:g id="percent" example="84">%1$d</xliff:g>%%</string>
+    <!-- Tooltip of CapivaConnect's button on the taskbar while the phone is connected, battery unknown. [CHAR LIMIT=60] -->
+    <string name="pc_phone_hub_connected">CapivaConnect: phone connected</string>
+    <!-- Tooltip of CapivaConnect's button on the taskbar while the paired phone is out of reach. [CHAR LIMIT=60] -->
+    <string name="pc_phone_hub_away">CapivaConnect: phone not connected</string>
 </resources>

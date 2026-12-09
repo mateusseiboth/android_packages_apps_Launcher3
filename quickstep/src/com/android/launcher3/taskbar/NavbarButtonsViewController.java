@@ -109,6 +109,7 @@ import com.android.launcher3.taskbar.bubbles.BubbleBarController;
 import com.android.launcher3.taskbar.navbutton.NavButtonLayoutFactory;
 import com.android.launcher3.taskbar.navbutton.NavButtonLayoutFactory.NavButtonLayoutter;
 import com.android.launcher3.taskbar.navbutton.NearestTouchFrame;
+import com.android.launcher3.taskbar.pc.PcPhoneButton;
 import com.android.launcher3.util.DimensionUtils;
 import com.android.launcher3.util.LockedUserState;
 import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
@@ -268,6 +269,8 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
             this::onComputeInsetsForSeparateWindow;
     private final RecentsHitboxExtender mHitboxExtender = new RecentsHitboxExtender();
     private ImageView mRecentsButton;
+    // CapivaConnect's button on a PC's taskbar, first of the buttons; null without it.
+    private @Nullable PcPhoneButton mPhoneButton;
     private Space mSpace;
 
     private TaskbarTransitions mTaskbarTransitions;
@@ -403,6 +406,9 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                     flags -> (flags & FLAG_SLIDE_IN_VIEW_VISIBLE) != 0));
         }
 
+        if (mContext.hasPhoneHubButton()) {
+            initPhoneButton();
+        }
         if (alwaysShowButtons) {
             initButtons(mNavButtonContainer, mEndContextualContainer,
                     mControllers.navButtonController);
@@ -415,6 +421,10 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                         mControllers.taskbarDragLayerController.getNavbarBackgroundAlpha(),
                         flags -> (flags & FLAG_ONLY_BACK_FOR_BOUNCER_VISIBLE) != 0));
             }
+        } else if (mPhoneButton != null) {
+            // Gesture navigation: CapivaConnect's button stays alone where the 3 buttons would be.
+            publishClassicNavWidth();
+            updateButtonLayoutSpacing();
         } else {
             clearClassicNavWidth();
         }
@@ -461,6 +471,21 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                             onLayoutsUpdated()
             );
         }
+    }
+
+    /**
+     * CapivaConnect's button, first of a PC's buttons (PcBar puts it back there after each layout
+     * of the 3 buttons). Hidden over the lock screen: the phone panel shows the phone's messages.
+     */
+    private void initPhoneButton() {
+        ImageView button = addButton(mNavButtonContainer, R.id.pc_phone_hub_button,
+                R.layout.taskbar_nav_button);
+        mContext.getPcBar().setPhoneButton(button);
+        mPhoneButton = new PcPhoneButton(mContext, mContext.getPcBar(), button);
+        mPropertyHolders.add(new StatePropertyHolder(button,
+                flags -> (flags & FLAG_KEYGUARD_VISIBLE) == 0
+                        && (flags & FLAG_SCREEN_PINNING_ACTIVE) == 0
+                        && (flags & FLAG_TASKBAR_STASHED_ON_CD) == 0));
     }
 
     private void initButtons(ViewGroup navContainer, ViewGroup endContainer,
@@ -1231,6 +1256,10 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         if (mSettingCacheSafeCloseable != null) {
             mSettingCacheSafeCloseable.close();
             mSettingCacheSafeCloseable = null;
+        }
+        if (mPhoneButton != null) {
+            mPhoneButton.onDestroy();
+            mPhoneButton = null;
         }
 
         moveNavButtonsBackToTaskbarWindow();

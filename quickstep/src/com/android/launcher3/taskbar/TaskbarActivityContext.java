@@ -255,6 +255,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     static final Uri URI_PC_STATUS_WIDTH = Secure.getUriFor("pc_status_width_px");
     static final Uri URI_PC_CLASSIC_BAR = Secure.getUriFor("pc_classic_bar");
     static final Uri URI_PC_BAR_DOCK = Secure.getUriFor("pc_bar_dock");
+    /** CapivaConnect's main switch: its button in a PC's taskbar opens the phone panel. */
+    static final Uri URI_CAPIVA_CONNECT = Secure.getUriFor("capiva_connect_enabled");
     private static final Uri URI_USER_SETUP_COMPLETE = Secure.getUriFor(Secure.USER_SETUP_COMPLETE);
     private static final Uri URI_NAV_BAR_KIDS_MODE = Secure.getUriFor(Secure.NAV_BAR_KIDS_MODE);
     private static final Uri URI_ENABLE_TASKBAR = LineageSettings.System.getUriFor(
@@ -328,6 +330,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final boolean mIsClassicBar;
     // Settings.Secure pc_bar_dock as read, also where the layout ignores it (classic).
     private final boolean mIsBarDockSetting;
+    // Settings.Secure capiva_connect_enabled as read.
+    private final boolean mIsPhoneHubEnabled;
     // The PC's look of the taskbar (desktop form factor only), see PcBar.
     private final @Nullable PcBar mPcBar;
     private int mClassicStatusWidthPx;
@@ -400,6 +404,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         mIsAutoHide = isPrimaryDisplay && settingsCache.getValue(URI_PC_BAR_AUTOHIDE);
         mIsClassicBar = mIsSingleBar && settingsCache.getValue(URI_PC_CLASSIC_BAR);
         mIsBarDockSetting = settingsCache.getValue(URI_PC_BAR_DOCK);
+        mIsPhoneHubEnabled = settingsCache.getValue(URI_CAPIVA_CONNECT);
         mPcBar = isDesktopFormFactor() ? new PcBar(this,
                 PcBarMode.of(mIsSingleBar, mIsClassicBar, mIsBarDockSetting)) : null;
         mClassicStatusWidthPx = isStatusWidthRead() ? readClassicStatusWidthPx(this) : 0;
@@ -2718,6 +2723,16 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     /** Settings.Secure pc_bar_dock: the bar is a centered dock (not with the classic layout). */
     public boolean isBarDockSetting() {
         return mIsBarDockSetting;
+    }
+
+    /** Settings.Secure capiva_connect_enabled, as read when this taskbar was made. */
+    public boolean isPhoneHubSetting() {
+        return mIsPhoneHubEnabled;
+    }
+
+    /** CapivaConnect's button shows on a PC's taskbar while its main switch is on. */
+    public boolean hasPhoneHubButton() {
+        return mPcBar != null && mIsPhoneHubEnabled;
     }
 
     /** The PC's look of the taskbar, or null when this is not a PC (desktop form factor). */

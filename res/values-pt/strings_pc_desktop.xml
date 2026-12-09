@@ -13,7 +13,7 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
-<resources>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="send_to_desktop_label">Enviar para a área de trabalho</string>
     <string name="remove_from_desktop_label">Remover da área de trabalho</string>
     <string name="desktop_files_open_with_label">Abrir com</string>
@@ -30,4 +30,8 @@
     <string name="desktop_icon_size_medium">Médio</string>
     <string name="desktop_icon_size_large">Grande</string>
     <string name="minimize_app_taskbar">Minimizar</string>
+    <string name="pc_phone_hub_label">CapivaConnect</string>
+    <string name="pc_phone_hub_battery">CapivaConnect: celular com <xliff:g id="percent" example="84">%1$d</xliff:g>%%</string>
+    <string name="pc_phone_hub_connected">CapivaConnect: celular conectado</string>
+    <string name="pc_phone_hub_away">CapivaConnect: celular desconectado</string>
 </resources>

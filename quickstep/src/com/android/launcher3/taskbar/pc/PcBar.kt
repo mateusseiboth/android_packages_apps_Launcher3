@@ -32,6 +32,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -138,6 +139,9 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
     val accentColor = context.getColor(R.color.pc_bar_accent)
     val accentSoftColor = context.getColor(R.color.pc_bar_accent_soft)
 
+    /** Behind the buttons: their pill, or the bar itself in the classic layout. */
+    val navBackgroundColor = if (isClassic) surfaceColor else chipColor
+
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val linePaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -156,6 +160,9 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
 
     private var taskbarView: View? = null
     private var navContainer: View? = null
+
+    /** CapivaConnect's button ([PcPhoneButton]), first of the buttons, when the taskbar has it. */
+    var phoneButton: View? = null
 
     // The app buttons styled here, to draw them again when the focused task changes.
     private val tiles = Collections.newSetFromMap(WeakHashMap<BubbleTextView, Boolean>())
@@ -312,6 +319,7 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
     /** The buttons in one pill, or after a line in the classic layout, with the concept's glyphs. */
     fun styleNavButtons(container: LinearLayout) {
         attachNavContainer(container)
+        phoneButton?.let { placeFirst(container, it) }
         if (isClassic) {
             container.background = LeftLineDrawable(lineColor, lineWidthPx)
             container.setPaddingRelative(classicNavPaddingPx * 2, 0, 0, 0)
@@ -337,10 +345,18 @@ class PcBar(private val context: TaskbarActivityContext, val mode: PcBarMode) {
                     R.id.back -> R.drawable.ic_pc_bar_back
                     R.id.home -> R.drawable.ic_pc_bar_home
                     R.id.recent_apps -> R.drawable.ic_pc_bar_overview
+                    R.id.pc_phone_hub_button -> R.drawable.ic_pc_bar_phone
                     else -> 0
                 }
             if (glyph != 0) (button as? ImageView)?.setImageResource(glyph)
         }
+    }
+
+    // The layout of the 3 buttons puts back only them: the phone goes back in front.
+    private fun placeFirst(container: LinearLayout, button: View) {
+        if (container.indexOfChild(button) == 0) return
+        (button.parent as? ViewGroup)?.removeView(button)
+        container.addView(button, 0)
     }
 
     private fun attachNavContainer(container: View) {
