@@ -53,10 +53,10 @@ object DesktopIconSize {
         private val idp: InvariantDeviceProfile,
     ) : PreferenceDataStore() {
 
-        override fun getString(key: String?, defValue: String?): String? =
+        override fun getString(key: String, defValue: String?): String? =
             LauncherPrefs.get(context).get(LauncherPrefs.GRID_NAME) ?: defValue
 
-        override fun putString(key: String?, value: String?) {
+        override fun putString(key: String, value: String?) {
             value?.let(idp::setCurrentGrid)
         }
     }
