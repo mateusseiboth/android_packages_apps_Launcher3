@@ -21,6 +21,7 @@ import static android.view.MotionEvent.ACTION_MOVE;
 import static android.view.MotionEvent.ACTION_UP;
 
 import static com.android.launcher3.MotionEventsUtils.isTrackpadMultiFingerSwipe;
+import static com.android.launcher3.MotionEventsUtils.isTrackpadScroll;
 import static com.android.launcher3.Utilities.shouldEnableMouseInteractionChanges;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SWIPE_DOWN_WORKSPACE_NOTISHADE_OPEN;
 
@@ -32,6 +33,7 @@ import android.view.ViewConfiguration;
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.BaseActivity;
 import com.android.launcher3.DeviceProfile;
+import com.android.launcher3.testing.shared.ResourceUtils;
 import com.android.launcher3.util.TouchController;
 import com.android.quickstep.SystemUiProxy;
 import com.android.quickstep.util.CachedEventDispatcher;
@@ -51,6 +53,9 @@ import java.util.function.Supplier;
  * - There are no floating views disallowing status bar swipes.
  * - For touch events (not trackpad scrolls or mouse input if specific features are enabled),
  *   the initial touch occurs above the navigation bar area.
+ * - For touch and mouse input, the initial touch occurs at the top edge of the screen: a swipe
+ *   that starts on the empty desktop below it opens nothing (issue #243). Touchpad scrolls still
+ *   work from anywhere.
  */
 public class StatusBarTouchController implements TouchController {
 
@@ -59,6 +64,8 @@ public class StatusBarTouchController implements TouchController {
     private final BaseActivity mLauncher;
     private final SystemUiProxy mSystemUiProxy;
     private final float mTouchSlop;
+    /** Height of the top edge zone when no status bar is shown on top (in pixels). */
+    private final int mTopEdgeHeight;
     private final PointF mDownEvent = new PointF();
     private final Supplier<Boolean> mIsEnabledCheck;
     private final CachedEventDispatcher mEventDispatcher = new CachedEventDispatcher();
@@ -70,6 +77,8 @@ public class StatusBarTouchController implements TouchController {
         mLauncher = l;
         mSystemUiProxy = SystemUiProxy.INSTANCE.get(mLauncher);
         mTouchSlop = ViewConfiguration.get(l).getScaledTouchSlop();
+        mTopEdgeHeight = ResourceUtils.getNavbarSize(
+                ResourceUtils.STATUS_BAR_HEIGHT, l.getResources());
         mIsEnabledCheck = isEnabledCheck;
     }
 
@@ -157,6 +166,17 @@ public class StatusBarTouchController implements TouchController {
         if (ev.getY() > (mLauncher.getDragLayer().getHeight() - dp.getInsets().bottom)) {
             return false;
         }
+        if (!isTrackpadScroll(ev) && !isAtTopEdge(ev, dp)) {
+            return false;
+        }
         return mSystemUiProxy.isActive();
+    }
+
+    /**
+     * Whether the touch starts at the top edge: on the status bar when the launcher gets it, else
+     * within a status bar's height from the top of the screen (no status bar on top, or hidden).
+     */
+    private boolean isAtTopEdge(MotionEvent ev, DeviceProfile dp) {
+        return ev.getY() < Math.max(dp.getInsets().top, mTopEdgeHeight);
     }
 }

@@ -25,13 +25,17 @@ import android.animation.ObjectAnimator;
 import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Point;
+import android.graphics.PointF;
 import android.graphics.Rect;
 import android.os.SystemProperties;
+import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.ViewTreeObserver;
 
 import androidx.annotation.AnyThread;
 
+import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.R;
 import com.android.launcher3.anim.AnimatedFloat;
@@ -83,6 +87,7 @@ public class TaskbarDragLayerController implements TaskbarControllers.LoggableTa
     // Initialized in init.
     private TaskbarControllers mControllers;
     private TaskbarStashViaTouchController mTaskbarStashViaTouchController;
+    private SwipeUpToAllAppsTouchController mSwipeUpToAllAppsTouchController;
     private AnimatedFloat mOnBackgroundNavButtonColorIntensity;
 
     private MultiProperty mBackgroundRendererAlpha;
@@ -103,6 +108,7 @@ public class TaskbarDragLayerController implements TaskbarControllers.LoggableTa
     public void init(TaskbarControllers controllers, AnimatorSet startAnimation) {
         mControllers = controllers;
         mTaskbarStashViaTouchController = new TaskbarStashViaTouchController(mControllers);
+        mSwipeUpToAllAppsTouchController = new SwipeUpToAllAppsTouchController();
         mTaskbarDragLayer.init(new TaskbarDragLayerCallbacks());
 
         mOnBackgroundNavButtonColorIntensity = mControllers.navbarButtonsViewController
@@ -374,6 +380,7 @@ public class TaskbarDragLayerController implements TaskbarControllers.LoggableTa
                     mControllers.taskbarForceVisibleImmersiveController,
                     mControllers.navbarButtonsViewController.getTouchController(),
                     mTaskbarStashViaTouchController,
+                    mSwipeUpToAllAppsTouchController,
             };
         }
 
@@ -401,6 +408,53 @@ public class TaskbarDragLayerController implements TaskbarControllers.LoggableTa
                 // the touch. (Gesture Navigation handles this in AbsSwipeUpHandler.)
                 mControllers.uiController.endAnimationToHotseat();
             }
+        }
+    }
+
+    /**
+     * On a PC with the 3 buttons, a touch swipe up that starts on the taskbar opens All Apps, as
+     * its button does: the bottom edge is where the app drawer is swiped up from (issue #243).
+     */
+    private class SwipeUpToAllAppsTouchController implements TouchController {
+
+        private final float mTouchSlop =
+                ViewConfiguration.get(mActivity).getScaledTouchSlop();
+        private final PointF mDown = new PointF();
+        private boolean mCanIntercept;
+
+        @Override
+        public boolean onControllerInterceptTouchEvent(MotionEvent ev) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                mCanIntercept = canOpenAllApps(ev);
+                mDown.set(ev.getX(), ev.getY());
+                return false;
+            }
+            if (!mCanIntercept || ev.getActionMasked() != MotionEvent.ACTION_MOVE) {
+                return false;
+            }
+            float dx = ev.getX() - mDown.x;
+            float dy = ev.getY() - mDown.y;
+            if (-dy > mTouchSlop && -dy > Math.abs(dx)) {
+                mCanIntercept = false;
+                mActivity.openTaskbarAllApps();
+                return true;
+            }
+            mCanIntercept = Math.abs(dx) <= mTouchSlop;
+            return false;
+        }
+
+        @Override
+        public boolean onControllerTouchEvent(MotionEvent ev) {
+            // The rest of the swipe is ours, so the icon under it is not clicked.
+            return true;
+        }
+
+        private boolean canOpenAllApps(MotionEvent ev) {
+            return ev.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)
+                    && mActivity.isDesktopFormFactor()
+                    && mActivity.isThreeButtonNav()
+                    && !mActivity.isTaskbarAllAppsOpen()
+                    && AbstractFloatingView.getTopOpenView(mActivity) == null;
         }
     }
 }

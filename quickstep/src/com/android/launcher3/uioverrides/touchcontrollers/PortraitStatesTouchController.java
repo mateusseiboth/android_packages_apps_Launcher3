@@ -20,6 +20,7 @@ import static com.android.launcher3.AbstractFloatingView.getTopOpenViewWithType;
 import static com.android.launcher3.LauncherState.ALL_APPS;
 import static com.android.launcher3.LauncherState.NORMAL;
 import static com.android.launcher3.LauncherState.OVERVIEW;
+import static com.android.launcher3.MotionEventsUtils.isTrackpadMotionEvent;
 import static com.android.window.flags.Flags.betterDeskDeactivationInRecentsTransition;
 
 import android.view.MotionEvent;
@@ -30,6 +31,7 @@ import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherState;
 import com.android.launcher3.allapps.AllAppsTransitionController;
 import com.android.launcher3.states.StateAnimationConfig;
+import com.android.launcher3.testing.shared.ResourceUtils;
 import com.android.launcher3.touch.AbstractStateChangeTouchController;
 import com.android.launcher3.touch.AllAppsSwipeController;
 import com.android.launcher3.touch.SingleAxisSwipeDetector;
@@ -48,16 +50,22 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
     private static final String TAG = "PortraitStatesTouchCtrl";
 
     private final PortraitOverviewStateTouchHelper mOverviewPortraitStateTouchHelper;
+    /** Height of the bottom edge zone, above the taskbar or navigation bar (in pixels). */
+    private final int mBottomEdgeHeight;
 
     public PortraitStatesTouchController(Launcher l) {
         super(l, SingleAxisSwipeDetector.VERTICAL);
         mOverviewPortraitStateTouchHelper = new PortraitOverviewStateTouchHelper(l);
+        mBottomEdgeHeight = ResourceUtils.getNavbarSize(
+                ResourceUtils.NAVBAR_BOTTOM_GESTURE_SIZE, l.getResources());
     }
 
     @Override
     protected boolean canInterceptTouch(MotionEvent ev) {
-        // If we are swiping to all apps instead of overview, allow it from anywhere.
-        boolean interceptAnywhere = mLauncher.isInState(NORMAL);
+        // The swipe to all apps starts at the bottom edge (touchpad scrolls from anywhere): one
+        // that starts on the empty desktop opens nothing (issue #243).
+        boolean isNormal = mLauncher.isInState(NORMAL);
+        boolean interceptAnywhere = isNormal && (isTrackpadMotionEvent(ev) || isAtBottomEdge(ev));
         if (mCurrentAnimation != null) {
             AllAppsTransitionController allAppsController = mLauncher.getAllAppsController();
             if (ev.getY() >= allAppsController.getShiftRange() * allAppsController.getProgress()
@@ -67,6 +75,9 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
                 return true;
             }
             // Otherwise, don't intercept so they can scroll recents, dismiss a task, etc.
+            return false;
+        }
+        if (isNormal && !interceptAnywhere) {
             return false;
         }
         if (mLauncher.isInState(ALL_APPS)) {
@@ -162,6 +173,15 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
             sysUIProxy.updateContextualEduStats(
                     /* isTrackpadGesture= */ false, GestureType.ALL_APPS);
         }
+    }
+
+    /**
+     * Whether the touch starts at the bottom edge: on the taskbar or navigation bar when the
+     * launcher gets it, else within the system's bottom gesture height from the screen's bottom.
+     */
+    private boolean isAtBottomEdge(MotionEvent ev) {
+        int edge = Math.max(mLauncher.getDeviceProfile().getInsets().bottom, mBottomEdgeHeight);
+        return ev.getY() >= mLauncher.getDragLayer().getHeight() - edge;
     }
 
     /**
