@@ -234,6 +234,11 @@ public class AnimatorControllerWithResistance {
                 / (params.dp.getDeviceProperties().getHeightPx() - startRect.bottom);
         // This is what the scale would be at the end of the drag if we didn't apply resistance.
         float endScale = params.startScale - prevScaleRate * distanceToCover;
+        if (!Float.isFinite(endScale) || endScale == params.startScale) {
+            // Overview already at its full screen scale (a desk filling the screen, scale 1)
+            // has no scaling to resist: the progresses below would divide 0 by 0 and set NaN.
+            return resistAnim;
+        }
         // Create an interpolator that resists the scale so the scale doesn't get smaller than
         // RECENTS_SCALE_MAX_RESIST.
         float startResist = Utilities.getProgress(params.resistanceParams.scaleStartResist,

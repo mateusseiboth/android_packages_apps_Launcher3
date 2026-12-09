@@ -15,7 +15,6 @@
  */
 package com.android.quickstep.util
 
-import android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM
 import com.android.launcher3.statehandlers.DesktopVisibilityController.Companion.INACTIVE_DESK_ID
 import com.android.quickstep.views.TaskViewType
 import com.android.systemui.shared.recents.model.Task
@@ -25,19 +24,27 @@ import java.util.Objects
  * A [Task] container that can contain N number of tasks that are part of the desktop in recent
  * tasks list. Note that desktops can be empty with no tasks in them. The [deskId], [displayId]
  * makes sense only when the multiple desks feature is enabled.
+ *
+ * [offDeskTaskIds] are the tasks Overview lists among the desk's windows that Shell does not count
+ * on the desk: the display's full screen apps, and freeform windows left outside any desk.
  */
-class DesktopTask(val deskId: Int, desktopDisplayId: Int, tasks: List<Task>) :
-    GroupTask(tasks, desktopDisplayId, TaskViewType.DESKTOP) {
+class DesktopTask
+@JvmOverloads
+constructor(
+    val deskId: Int,
+    desktopDisplayId: Int,
+    tasks: List<Task>,
+    val offDeskTaskIds: Set<Int> = emptySet(),
+) : GroupTask(tasks, desktopDisplayId, TaskViewType.DESKTOP) {
 
-    override fun copy() = DesktopTask(deskId, displayId, tasks)
+    override fun copy() = DesktopTask(deskId, displayId, tasks, offDeskTaskIds)
 
     /**
-     * Returns whether [task] is a window of the desk. Overview also lists a display's full screen
-     * apps among the windows of its desk (or of a desk made only for Overview, [INACTIVE_DESK_ID]),
-     * and those open and close as full screen apps.
+     * Returns whether [task] is a window of the desk in Shell. Overview also lists a display's full
+     * screen apps and stray freeform windows among the windows of its desk (or of a desk made only
+     * for Overview, [INACTIVE_DESK_ID]); a click moves those into the desk first.
      */
-    fun isOnDesk(task: Task) =
-        deskId != INACTIVE_DESK_ID && task.key.windowingMode == WINDOWING_MODE_FREEFORM
+    fun isOnDesk(task: Task) = deskId != INACTIVE_DESK_ID && task.key.id !in offDeskTaskIds
 
     override fun toString() = "type=$taskViewType deskId=$deskId displayId=$displayId tasks=$tasks"
 
@@ -46,8 +53,9 @@ class DesktopTask(val deskId: Int, desktopDisplayId: Int, tasks: List<Task>) :
         if (o !is DesktopTask) return false
         if (deskId != o.deskId) return false
         if (displayId != o.displayId) return false
+        if (offDeskTaskIds != o.offDeskTaskIds) return false
         return super.equals(o)
     }
 
-    override fun hashCode() = Objects.hash(super.hashCode(), deskId, displayId)
+    override fun hashCode() = Objects.hash(super.hashCode(), deskId, displayId, offDeskTaskIds)
 }

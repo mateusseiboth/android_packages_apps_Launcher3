@@ -1171,6 +1171,7 @@ public abstract class RecentsView<
             if (child != mSplitHiddenTaskView && child != mMovingTaskView) {
                 clearAndRecycleTaskView((TaskView) child);
             }
+            mUtils.updateCarouselButtonsForDesks();
         }
         traceEnd(Trace.TRACE_TAG_APP);
     }
@@ -1192,6 +1193,10 @@ public abstract class RecentsView<
         super.onViewAdded(child);
         if (child instanceof TaskView) {
             mTaskViewCount++;
+        }
+        if (child instanceof TaskView || child instanceof AddDesktopButton
+                || child instanceof ClearAllButton) {
+            mUtils.updateCarouselButtonsForDesks();
         }
         if (mAddDesktopButton != null && child instanceof AddDesktopButton) {
             mAddDesktopButton.setContentAlpha(mContentAlpha);
@@ -3570,7 +3575,8 @@ public abstract class RecentsView<
         mContainer.getStatsLogManager().logger().log(LAUNCHER_TASK_CLEAR_ALL);
     }
 
-    private void createDesk() {
+    /** Creates a new desk on this display, as the Add desktop button does. */
+    public void createDesk() {
         SystemUiProxy.INSTANCE
                 .get(getContext())
                 .createDesk(mContainer.getDisplay().getDisplayId());
@@ -5183,7 +5189,9 @@ public abstract class RecentsView<
 
     private int getLastViewIndex() {
         final View lastView;
-        if (!mDisallowScrollToClearAll) {
+        // A desk filling the screen has its own Clear all: the hidden carousel one is not a page
+        // to scroll to.
+        if (!mDisallowScrollToClearAll && !mUtils.hasDeskFillingScreen()) {
             // When ClearAllButton is present, it always end with ClearAllButton.
             lastView = mClearAllButton;
         } else if (mShowAsGridLastOnLayout) {

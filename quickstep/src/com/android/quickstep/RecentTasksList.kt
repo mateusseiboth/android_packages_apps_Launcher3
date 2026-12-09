@@ -375,7 +375,14 @@ constructor(
                 }
             if (deskIndex < 0) return@forEach
             val desk = allTasks[deskIndex] as DesktopTask
-            allTasks[deskIndex] = DesktopTask(desk.deskId, desk.displayId, desk.tasks + stray.task)
+            // Shell does not count the stray on the desk: a click in Overview moves it there.
+            allTasks[deskIndex] =
+                DesktopTask(
+                    desk.deskId,
+                    desk.displayId,
+                    desk.tasks + stray.task,
+                    desk.offDeskTaskIds + stray.task.key.id,
+                )
             allTasks.remove(stray)
         }
     }

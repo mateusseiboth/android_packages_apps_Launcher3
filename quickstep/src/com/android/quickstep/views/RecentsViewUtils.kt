@@ -180,8 +180,15 @@ constructor(
                 val fullscreenTasks = groups.map { it.task }
                 val deskIndex = findDeskIndexForFolding(folded, taskDisplayId, getActiveDeskId)
                 val desk = folded.getOrNull(deskIndex) as? DesktopTask
+                val fullscreenTaskIds = fullscreenTasks.map { it.key.id }.toSet()
                 if (desk == null) {
-                    folded += DesktopTask(INACTIVE_DESK_ID, taskDisplayId, fullscreenTasks)
+                    folded +=
+                        DesktopTask(
+                            INACTIVE_DESK_ID,
+                            taskDisplayId,
+                            fullscreenTasks,
+                            fullscreenTaskIds,
+                        )
                     return@forEach
                 }
                 val newestFullscreen = fullscreenTasks.maxOf { it.key.lastActiveTime }
@@ -189,7 +196,13 @@ constructor(
                 val tasks =
                     if (newestFullscreen > newestOnDesk) fullscreenTasks + desk.tasks
                     else desk.tasks + fullscreenTasks
-                folded[deskIndex] = DesktopTask(desk.deskId, desk.displayId, tasks)
+                folded[deskIndex] =
+                    DesktopTask(
+                        desk.deskId,
+                        desk.displayId,
+                        tasks,
+                        desk.offDeskTaskIds + fullscreenTaskIds,
+                    )
             }
         return folded
     }
@@ -465,6 +478,28 @@ constructor(
 
     fun onCanCreateDesksChanged(canCreateDesks: Boolean) {
         recentsView.addDeskButton?.isInvisible = !canCreateDesks
+        taskViews.filterIsInstance<DesktopTaskView>().forEach { it.updateDeskButtons() }
+    }
+
+    /** Returns whether a desk is in Overview: it fills the screen, with its own buttons. */
+    fun hasDeskFillingScreen(): Boolean = getDesktopTaskViewCount() > 0
+
+    /**
+     * Hides the carousel's Clear all and Add desktop while a desk fills the screen: they sit
+     * beside the cards, off screen, and the desk has its own at its top right corner.
+     */
+    fun updateCarouselButtonsForDesks() {
+        val isHidden = hasDeskFillingScreen()
+        val buttonAlpha = if (isHidden) 0f else 1f
+        recentsView.clearAllButton.apply {
+            deskAlpha = buttonAlpha
+            isFocusable = !isHidden
+        }
+        recentsView.addDeskButton?.apply {
+            deskAlpha = buttonAlpha
+            isFocusable = !isHidden
+            isEnabled = !isHidden
+        }
     }
 
     /** Animates the alpha of the AddDesktopButton when a gesture ends. */

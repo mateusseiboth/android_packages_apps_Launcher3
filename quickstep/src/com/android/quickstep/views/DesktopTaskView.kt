@@ -19,7 +19,6 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
-import android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Matrix
@@ -34,9 +33,11 @@ import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.Display.INVALID_DISPLAY
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.LinearLayout
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ancestors
 import androidx.core.view.isInvisible
@@ -74,8 +75,8 @@ import com.android.quickstep.util.DesktopTask
 import com.android.quickstep.util.RecentsOrientedState
 import com.android.quickstep.util.getRemoteTargetHandle
 import com.android.systemui.shared.recents.model.Task
-import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.InteractionJankMonitorWrapper
+import com.android.wm.shell.shared.desktopmode.DesktopModeTransitionSource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -119,6 +120,9 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
     private lateinit var contentView: DesktopTaskContentView
     private lateinit var backgroundView: View
     private lateinit var clearAllButton: Button
+    private lateinit var addDeskButton: AddDesktopButton
+    /** Add desktop and Clear all, at the top right corner of the desk, below the status bar. */
+    private lateinit var deskButtons: LinearLayout
 
     /**
      * Controls the gradual transition from the default positions to the organized non-overlapping
@@ -128,9 +132,9 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         set(value) {
             field = value
             positionTaskWindows()
-            if (::clearAllButton.isInitialized) {
-                clearAllButton.alpha = value
-                clearAllButton.isInvisible = value <= 0f
+            if (::deskButtons.isInitialized) {
+                deskButtons.alpha = value
+                deskButtons.isInvisible = value <= 0f
             }
         }
 
@@ -175,14 +179,59 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
                 backgroundView = findViewById(R.id.background)
                 backgroundView.background = null
             }
-        val clearAllMargin = resources.getDimensionPixelSize(R.dimen.overview_desk_margin)
-        val clearAllParams =
-            LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        clearAllParams.gravity = Gravity.TOP or Gravity.END
-        clearAllParams.topMargin = clearAllMargin
-        clearAllParams.marginEnd = clearAllMargin
+        val deskMargin = resources.getDimensionPixelSize(R.dimen.overview_desk_margin)
+        deskButtons =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                alpha = 0f
+                isInvisible = true
+            }
+        addDeskButton = createAddDeskButton()
+        deskButtons.addView(addDeskButton)
         clearAllButton = createClearAllButton()
-        addView(clearAllButton, clearAllParams)
+        val clearAllParams =
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        clearAllParams.marginStart = deskMargin / 2
+        deskButtons.addView(clearAllButton, clearAllParams)
+        val deskButtonsParams =
+            LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        deskButtonsParams.gravity = Gravity.TOP or Gravity.END
+        deskButtonsParams.topMargin = deskMargin
+        deskButtonsParams.marginEnd = deskMargin
+        addView(deskButtons, deskButtonsParams)
+    }
+
+    /**
+     * Add desktop beside the desk's Clear all, instead of the one beside the first card, which a
+     * full screen desk pushes off screen. Shown while Overview can make another desk.
+     */
+    private fun createAddDeskButton(): AddDesktopButton =
+        (LayoutInflater.from(context)
+                .inflate(R.layout.overview_add_desktop_button, deskButtons, false)
+                as AddDesktopButton)
+            .apply {
+                id = NO_ID
+                setOnClickListener { recentsView?.createDesk() }
+                isVisible = false
+            }
+
+    /** Shows Add desktop while the carousel's one would show, that is while a desk can be made. */
+    fun updateDeskButtons() {
+        if (!::addDeskButton.isInitialized) return
+        addDeskButton.isVisible = recentsView?.addDeskButton?.isInvisible == false
+    }
+
+    /** Keeps the desk's buttons below the status bar, which the desk, the whole screen, is under. */
+    private fun updateDeskButtonsMargin() {
+        val deskMargin = resources.getDimensionPixelSize(R.dimen.overview_desk_margin)
+        val statusBarHeight = container.deviceProfile.insets.top
+        deskButtons.updateLayoutParams<LayoutParams> {
+            topMargin = (statusBarHeight - lastComputedTaskSize.top).coerceAtLeast(0) + deskMargin
+        }
     }
 
     /**
@@ -456,6 +505,8 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         super.updateTaskSize(lastComputedTaskSize, lastComputedGridTaskSize)
         this.lastComputedTaskSize.set(lastComputedTaskSize)
 
+        updateDeskButtonsMargin()
+        updateDeskButtons()
         updateTaskPositions()
     }
 
@@ -484,16 +535,16 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         taskIdToReorderToFront: Int? = null,
     ): RunnableList? {
         val recentsView = recentsView ?: return null
-        // A full screen app shown among the windows is not on the desk, and Shell would refuse
-        // to bring it to the front of the desk: it opens as a full screen app.
-        val fullscreenTask =
+        // A window shown here but not on the desk in Shell (a full screen app, or a window left
+        // outside any desk) would open as it is, full screen: it moves into the desk instead.
+        val offDeskTask =
             desktopTask?.let { desk ->
                 desk.tasks.firstOrNull {
                     it.key.id == taskIdToReorderToFront && !desk.isOnDesk(it)
                 }
             }
-        if (fullscreenTask != null) {
-            return launchFullscreenTask(fullscreenTask)
+        if (offDeskTask != null) {
+            return moveTaskIntoDesk(offDeskTask)
         }
         if (deskId == DesktopVisibilityController.INACTIVE_DESK_ID) {
             // A desk made only for Overview has no desk to open: its background goes home.
@@ -544,29 +595,25 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
 
     override fun launchAsStaticTile() = launchTaskWithDesktopController(animated = true)
 
-    /** Opens a window of Overview: on its desk, or as a full screen app if it is one. */
+    /** Opens a window of Overview as a window of the active desk, as the taskbar does. */
     private fun launchWindow(task: Task) {
         launchTaskWithDesktopController(animated = true, task.key.id)
     }
 
-    /** Opens [task], a full screen app shown among the desk's windows, as in [launchAsStaticTile]. */
-    private fun launchFullscreenTask(task: Task): RunnableList? {
+    /**
+     * Opens [task], shown among the windows but not on the desk in Shell, as a freeform window of
+     * the display's active desk (Shell makes one if there is none), with the desk's other windows.
+     */
+    private fun moveTaskIntoDesk(task: Task): RunnableList? {
         val recentsView = recentsView ?: return null
-        val opts =
-            container.getActivityLaunchOptions(this, null).apply {
-                options.launchDisplayId = task.key.displayId
-                options.launchWindowingMode = WINDOWING_MODE_FULLSCREEN
-            }
-        if (!ActivityManagerWrapper.getInstance().startActivityFromRecents(task.key, opts.options)) {
-            Log.d(TAG, "launchFullscreenTask - failed to launch task: ${task.key.id}")
-            return null
+        val taskContainer =
+            taskContainers.firstOrNull { it.task.key.id == task.key.id } ?: return null
+        val endCallback = RunnableList()
+        Log.d(TAG, "moveTaskIntoDesk: ${task.key.id}")
+        recentsView.moveTaskToDesktop(taskContainer, DesktopModeTransitionSource.RECENTS) {
+            endCallback.executeAllAndDestroy()
         }
-        if (recentsView.runningTaskViewId != -1 && recentsView.mRecentsAnimationController != null) {
-            recentsView.onTaskLaunchedInLiveTileMode()
-            return RunnableList().also { recentsView.addSideTaskLaunchCallback(it) }
-        }
-        recentsView.addSideTaskLaunchCallback(opts.onEndCallback)
-        return opts.onEndCallback
+        return endCallback
     }
 
     override fun launchWithoutAnimation(
@@ -624,9 +671,9 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
                 taskContentView.addFocusables(views, direction, focusableMode)
             }
 
-        // 4. Clear all, at the top right corner.
-        if (clearAllButton.isVisible) {
-            clearAllButton.addFocusables(views, direction, focusableMode)
+        // 4. Add desktop and Clear all, at the top right corner.
+        if (deskButtons.isVisible) {
+            deskButtons.addFocusables(views, direction, focusableMode)
         }
     }
 

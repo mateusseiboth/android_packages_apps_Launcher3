@@ -49,6 +49,8 @@ class AddDesktopButton @JvmOverloads constructor(context: Context, attrs: Attrib
     var visibilityAlpha by MultiPropertyDelegate(addDeskButtonAlpha, Alpha.VISIBILITY)
     var clickAlpha by MultiPropertyDelegate(addDeskButtonAlpha, Alpha.CLICK)
     var gestureAlpha by MultiPropertyDelegate(addDeskButtonAlpha, Alpha.GESTURE)
+    /** 0 while a desk fills the screen: the desk has its own Add desktop at its top right. */
+    var deskAlpha by MultiPropertyDelegate(addDeskButtonAlpha, Alpha.DESK)
 
     private val multiTranslationX =
         MultiPropertyFactory(this, VIEW_TRANSLATE_X, TranslationX.entries.size) { a: Float, b: Float
@@ -152,6 +154,7 @@ class AddDesktopButton @JvmOverloads constructor(context: Context, attrs: Attrib
             VISIBILITY,
             CLICK,
             GESTURE,
+            DESK,
         }
 
         private enum class TranslationX {

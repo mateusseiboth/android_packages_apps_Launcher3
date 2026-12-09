@@ -271,7 +271,10 @@ public class NoButtonNavbarToOverviewTouchController extends PortraitStatesTouch
             } else {
                 mRecentsView.setTranslationX((xDisplacement - mStartDisplacement.x)
                         * OVERVIEW_MOVEMENT_FACTOR);
-                float yProgress = (mStartDisplacement.y - yDisplacement) / mStartY;
+                // A trackpad swipe forwards scaled events, which can start at y 0: no progress
+                // then, rather than an infinite one.
+                float yProgress = mStartY > 0
+                        ? (mStartDisplacement.y - yDisplacement) / mStartY : 0f;
                 if (yProgress > 0 && mOverviewResistYAnim != null) {
                     mOverviewResistYAnim.setPlayFraction(yProgress);
                 } else {

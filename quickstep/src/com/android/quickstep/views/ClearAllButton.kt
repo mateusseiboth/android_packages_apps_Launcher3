@@ -52,6 +52,8 @@ constructor(
     var visibilityAlpha by MultiPropertyDelegate(clearAllButtonAlpha, Alpha.VISIBILITY)
     var dismissAlpha by MultiPropertyDelegate(clearAllButtonAlpha, Alpha.DISMISS)
     private var splitAlpha by MultiPropertyDelegate(clearAllButtonAlpha, Alpha.SPLIT)
+    /** 0 while a desk fills the screen: the desk has its own Clear all at its top right. */
+    var deskAlpha by MultiPropertyDelegate(clearAllButtonAlpha, Alpha.DESK)
 
     fun setSplitSelectionActive(isActive: Boolean) {
         splitAlpha = if (isActive) 0f else 1f
@@ -247,6 +249,7 @@ constructor(
             VISIBILITY,
             DISMISS,
             SPLIT,
+            DESK,
         }
 
         @JvmField
