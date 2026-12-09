@@ -67,6 +67,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
+import com.android.launcher3.icons.IconPackSettings;
 import com.android.launcher3.lineage.LineageUtils;
 import com.android.launcher3.lineage.trust.TrustAppsActivity;
 import com.android.launcher3.util.SafeCloseable;
@@ -388,6 +389,11 @@ public class SettingsActivity extends FragmentActivity
                     return true;
                 case DesktopIconSize.KEY:
                     return DesktopIconSize.bind((ListPreference) preference);
+                case DesktopGridSize.KEY_COLUMNS:
+                case DesktopGridSize.KEY_ROWS:
+                    return DesktopGridSize.bind((ListPreference) preference);
+                case IconPackSettings.KEY:
+                    return IconPackSettings.bind((ListPreference) preference);
                 case KEY_TRUST_APPS:
                     preference.setOnPreferenceClickListener(p -> {
                         LineageUtils.showLockScreen(getActivity(),

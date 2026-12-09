@@ -29,9 +29,14 @@
     <string name="desktop_icon_size_small">Pequeno</string>
     <string name="desktop_icon_size_medium">Médio</string>
     <string name="desktop_icon_size_large">Grande</string>
+    <string name="desktop_grid_columns_title">Colunas da área de trabalho</string>
+    <string name="desktop_grid_rows_title">Linhas da área de trabalho</string>
+    <string name="desktop_grid_automatic">Automático</string>
     <string name="minimize_app_taskbar">Minimizar</string>
     <string name="pc_phone_hub_label">CapivaConnect</string>
     <string name="pc_phone_hub_battery">CapivaConnect: celular com <xliff:g id="percent" example="84">%1$d</xliff:g>%%</string>
     <string name="pc_phone_hub_connected">CapivaConnect: celular conectado</string>
     <string name="pc_phone_hub_away">CapivaConnect: celular desconectado</string>
+    <string name="icon_pack_title">Pacote de ícones</string>
+    <string name="icon_pack_system_default">Padrão do sistema</string>
 </resources>

@@ -18,9 +18,12 @@ package com.android.launcher3.settings
 import android.content.Context
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceDataStore
+import com.android.launcher3.ConstantItem
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherPrefs
+import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import com.android.launcher3.deviceprofile.parser.AutoGridSize
 
 /**
  * "Desktop icon size" in the home settings of a PC (#223). Each size is one of the desktop's grid
@@ -60,4 +63,63 @@ object DesktopIconSize {
             value?.let(idp::setCurrentGrid)
         }
     }
+}
+
+/**
+ * "Desktop columns" and "Desktop rows" in the home settings of a PC (#239), as Trebuchet's grid
+ * options on a phone. Each is Automatic, the count that fits the display at the chosen icon size,
+ * or a fixed count up to the most that fit the display ([AutoGridSize.maxChoosable]). The counts
+ * live in [LauncherPrefs], which [InvariantDeviceProfile] listens to: a change rebuilds the grid
+ * and migrates the desktop items, moving those beyond the new grid to free cells.
+ */
+object DesktopGridSize {
+
+    const val KEY_COLUMNS = "pref_desktop_grid_columns"
+    const val KEY_ROWS = "pref_desktop_grid_rows"
+
+    /** Fills [list] with the counts of its key; false, to remove it, when this is not a PC. */
+    @JvmStatic
+    fun bind(list: ListPreference): Boolean {
+        val context = list.context
+        if (!Utilities.isDesktopFormFactor(context)) return false
+        val idp = InvariantDeviceProfile.INSTANCE.get(context)
+        val maxChoosable = AutoGridSize.maxChoosable(idp.displayInfo)
+        val (item, counts) =
+            when (list.key) {
+                KEY_COLUMNS ->
+                    LauncherPrefs.DESKTOP_GRID_COLUMNS to AutoGridSize.MIN_COLUMNS..maxChoosable.x
+                else -> LauncherPrefs.DESKTOP_GRID_ROWS to AutoGridSize.MIN_ROWS..maxChoosable.y
+            }
+        val automatic = context.getString(R.string.desktop_grid_automatic)
+        list.setEntries(
+            (listOf(automatic) + counts.map(Int::toString)).toTypedArray<CharSequence>()
+        )
+        list.setEntryValues(
+            (listOf(AUTOMATIC) + counts).map(Int::toString).toTypedArray<CharSequence>()
+        )
+        val store = CountStore(LauncherPrefs.get(context), item, counts)
+        list.preferenceDataStore = store
+        list.setValue(store.getString(list.key, null))
+        return true
+    }
+
+    /**
+     * Backs a list with a count in [LauncherPrefs]; a fixed count the display no longer fits shows
+     * as the most it fits, which is what the grid uses.
+     */
+    private class CountStore(
+        private val prefs: LauncherPrefs,
+        private val item: ConstantItem<Int>,
+        private val counts: IntRange,
+    ) : PreferenceDataStore() {
+
+        override fun getString(key: String, defValue: String?): String =
+            prefs.get(item).let { if (it == AUTOMATIC) it else it.coerceIn(counts) }.toString()
+
+        override fun putString(key: String, value: String?) {
+            value?.toIntOrNull()?.let { prefs.put(item to it) }
+        }
+    }
+
+    private const val AUTOMATIC = 0
 }

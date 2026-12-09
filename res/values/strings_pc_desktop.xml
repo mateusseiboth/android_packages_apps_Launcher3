@@ -37,7 +37,7 @@
     <string name="desktop_paste_failed">Some items could not be pasted. Try again.</string>
     <!-- Message when no app opens a file on the desktop. [CHAR LIMIT=80] -->
     <string name="desktop_files_no_app">No app opens this file.</string>
-    <!-- Home setting: the size of the icons on the desktop; the number of rows and columns follows it. [CHAR LIMIT=40] -->
+    <!-- Home setting: the size of the icons on the desktop; the number of rows and columns follows it unless they are set. [CHAR LIMIT=40] -->
     <string name="desktop_icon_size_title">Desktop icon size</string>
     <!-- Choice of the desktop icon size setting. [CHAR LIMIT=20] -->
     <string name="desktop_icon_size_small">Small</string>
@@ -45,6 +45,12 @@
     <string name="desktop_icon_size_medium">Medium</string>
     <!-- Choice of the desktop icon size setting. [CHAR LIMIT=20] -->
     <string name="desktop_icon_size_large">Large</string>
+    <!-- Home setting: the number of icon columns on the desktop. [CHAR LIMIT=40] -->
+    <string name="desktop_grid_columns_title">Desktop columns</string>
+    <!-- Home setting: the number of icon rows on the desktop. [CHAR LIMIT=40] -->
+    <string name="desktop_grid_rows_title">Desktop rows</string>
+    <!-- Choice of the desktop columns and rows settings, the default one: as many as fit the screen at the chosen icon size. [CHAR LIMIT=20] -->
+    <string name="desktop_grid_automatic">Automatic</string>
     <!-- Menu item of a running app on the taskbar: minimizes its window. [CHAR LIMIT=20] -->
     <string name="minimize_app_taskbar">Minimize</string>
     <!-- Name and tooltip of CapivaConnect's button on the taskbar, which opens the phone panel. [CHAR LIMIT=40] -->
@@ -55,4 +61,8 @@
     <string name="pc_phone_hub_connected">CapivaConnect: phone connected</string>
     <!-- Tooltip of CapivaConnect's button on the taskbar while the paired phone is out of reach. [CHAR LIMIT=60] -->
     <string name="pc_phone_hub_away">CapivaConnect: phone not connected</string>
+    <!-- Home setting: the icon pack app whose icons the launcher shows instead of the apps' own. [CHAR LIMIT=40] -->
+    <string name="icon_pack_title">Icon pack</string>
+    <!-- Choice of the icon pack setting, the default one: the apps' own icons. [CHAR LIMIT=30] -->
+    <string name="icon_pack_system_default">System default</string>
 </resources>

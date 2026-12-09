@@ -287,7 +287,7 @@ class GridOption private constructor(ta: TypedArray, displayInfo: LauncherDispla
         private const val INLINE_QSB_FOR_TWO_PANEL_LANDSCAPE = 1 shl 3
         private const val DONT_INLINE_QSB = 0
 
-        private fun findMinWidthAndHeightPxForDevice(displayInfo: LauncherDisplayInfo): Point {
+        internal fun findMinWidthAndHeightPxForDevice(displayInfo: LauncherDisplayInfo): Point {
             var minDisplayWidthPx = Int.MAX_VALUE
             var minDisplayHeightPx = Int.MAX_VALUE
             for (display in displayInfo.allDisplays) {

@@ -83,6 +83,13 @@
         android:defaultValue="false"
         android:persistent="true" />
 
+    <!-- Filled and backed by IconPackSettings: System default and the installed icon packs. -->
+    <ListPreference
+        android:key="pref_icon_pack"
+        android:title="@string/icon_pack_title"
+        android:persistent="true"
+        app:useSimpleSummaryProvider="true" />
+
     <androidx.preference.PreferenceScreen
         android:key="pref_suggestions"
         android:title="@string/pref_suggestions_title"
@@ -96,6 +103,19 @@
     <ListPreference
         android:key="pref_desktop_icon_size"
         android:title="@string/desktop_icon_size_title"
+        android:persistent="true"
+        app:useSimpleSummaryProvider="true" />
+
+    <!-- Filled and backed by DesktopGridSize: Automatic or a fixed count, on a PC. -->
+    <ListPreference
+        android:key="pref_desktop_grid_columns"
+        android:title="@string/desktop_grid_columns_title"
+        android:persistent="true"
+        app:useSimpleSummaryProvider="true" />
+
+    <ListPreference
+        android:key="pref_desktop_grid_rows"
+        android:title="@string/desktop_grid_rows_title"
         android:persistent="true"
         app:useSimpleSummaryProvider="true" />
 
