@@ -25,6 +25,7 @@ import androidx.annotation.AnyThread;
 
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
+import com.android.launcher3.model.LinuxApps;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.search.SearchAlgorithm;
 import com.android.launcher3.search.SearchCallback;
@@ -105,7 +106,8 @@ public class DefaultAppSearchAlgorithm implements SearchAlgorithm<AdapterItem> {
             if (userManager.isQuietModeEnabled(info.user)) {
                 continue;
             }
-            if (StringMatcherUtility.matches(queryTextLower, info.title.toString(), matcher)) {
+            if (StringMatcherUtility.matches(queryTextLower, info.title.toString(), matcher)
+                    || LinuxApps.matchesKeywords(info, queryTextLower)) {
                 result.add(AdapterItem.asApp(info));
                 resultCount++;
             }

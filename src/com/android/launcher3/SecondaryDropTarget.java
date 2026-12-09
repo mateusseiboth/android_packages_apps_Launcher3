@@ -40,6 +40,7 @@ import com.android.launcher3.logging.InstanceId;
 import com.android.launcher3.logging.InstanceIdSequence;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.logging.StatsLogManager.StatsLogger;
+import com.android.launcher3.model.LinuxApps;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.pm.UserCache;
@@ -196,6 +197,11 @@ public class SecondaryDropTarget extends ButtonDropTarget implements OnAlarmList
      * @return the component name that should be uninstalled or null.
      */
     public static ComponentName getUninstallTarget(Context context, ItemInfo item) {
+        // A Linux app (PcWayland) is removed by its container's package manager.
+        ComponentName linuxApp = LinuxApps.uninstallTargetOf(item);
+        if (linuxApp != null) {
+            return linuxApp;
+        }
         Intent intent = null;
         UserHandle user = null;
         if (item != null &&
@@ -299,6 +305,9 @@ public class SecondaryDropTarget extends ButtonDropTarget implements OnAlarmList
                     Toast.LENGTH_SHORT
             ).show();
             return null;
+        }
+        if (LinuxApps.uninstall(context, cn)) {
+            return cn;
         }
         try {
             Intent i = Intent.parseUri(context.getString(R.string.delete_package_intent), 0)

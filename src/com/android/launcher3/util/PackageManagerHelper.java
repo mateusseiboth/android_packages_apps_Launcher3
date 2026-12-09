@@ -42,6 +42,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.dagger.ApplicationContext;
 import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.dagger.LauncherBaseAppComponent;
+import com.android.launcher3.model.LinuxApps;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
@@ -117,6 +118,10 @@ public class PackageManagerHelper {
      */
     public static void startDetailsActivityForInfo(Context context, ItemInfo info,
             Rect sourceBounds, Bundle opts) {
+        // A Linux app (PcWayland): its container, package and version, not PcWayland's own info.
+        if (LinuxApps.startInfo(context, info, opts)) {
+            return;
+        }
         if (info instanceof ItemInfoWithIcon appInfo
                 && (appInfo.runtimeStatusFlags & FLAG_INSTALL_SESSION_ACTIVE) != 0) {
             context.startActivity(ApiWrapper.INSTANCE.get(context).getAppMarketActivityIntent(

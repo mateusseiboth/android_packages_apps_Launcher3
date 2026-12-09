@@ -141,6 +141,8 @@ public class TaskbarPopupController implements TaskbarControllers.LoggableTaskba
         // append split options to APP_INFO shortcut if not in Desktop Windowing mode, the order
         // here will reflect in the popup
         ArrayList<SystemShortcut.Factory<BaseTaskbarContext>> shortcuts = new ArrayList<>();
+        // A Linux app's actions (its jump list) come first, as an Android app's shortcuts do.
+        shortcuts.addAll(LinuxApps.<BaseTaskbarContext>actionFactories());
         shortcuts.add(APP_INFO);
         if (mControllers.taskbarStashController.isInOverview()
             ||!mControllers.taskbarDesktopModeController

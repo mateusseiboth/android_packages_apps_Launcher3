@@ -52,6 +52,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.allapps.AlphabeticalAppsList.FastScrollSectionInfo;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.ViewHolder;
+import com.android.launcher3.model.LinuxApps;
 import com.android.launcher3.model.data.AppInfo;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -137,6 +138,27 @@ public final class PcAppLibrary {
         KNOWN.put("org.thoughtcrime.securesms", SOCIAL);
         KNOWN.put("im.vector.app", SOCIAL);
         KNOWN.put("com.microsoft.emmx", INTERNET);
+    }
+
+    /**
+     * The category of a Linux app by the XDG categories of its desktop entry (LinuxApps.categoriesOf),
+     * checked in this order: the more telling ones first.
+     */
+    private static final String[] XDG_NAMES = {"Game", "Email", "Chat", "InstantMessaging",
+            "WebBrowser", "Video", "Audio", "Graphics", "Photography", "Office", "Development",
+            "Education", "Science", "Network", "Settings", "System", "Accessibility", "Utility",
+            "AudioVideo"};
+    private static final int[] XDG_CATEGORIES = {GAMES, SOCIAL, SOCIAL, SOCIAL, INTERNET, VIDEO,
+            AUDIO, IMAGES, IMAGES, PRODUCTIVITY, PRODUCTIVITY, PRODUCTIVITY, PRODUCTIVITY, INTERNET,
+            SYSTEM, SYSTEM, ACCESSIBILITY, UTILITIES, VIDEO};
+
+    /** The category a Linux app's desktop entry names, or -1 (also for other apps). */
+    private static int linuxCategory(AppInfo app) {
+        List<String> declared = LinuxApps.categoriesOf(app);
+        for (int i = 0; i < XDG_NAMES.length && !declared.isEmpty(); i++) {
+            if (declared.contains(XDG_NAMES[i])) return XDG_CATEGORIES[i];
+        }
+        return -1;
     }
 
     /** Checked in this order against the package name. */
@@ -308,6 +330,9 @@ public final class PcAppLibrary {
             for (AppInfo app : apps) {
                 long[] p = describe(context, app);
                 groups.get((int) p[0]).add(app);
+                // A Linux app is in Linux apps and also in the category its desktop entry names.
+                int linux = linuxCategory(app);
+                if (linux >= 0 && linux != p[0]) groups.get(linux).add(app);
                 if (p[1] == 0 && p[2] > since) {
                     groups.get(RECENT).add(app);
                     installed.put(app, p[2]);
