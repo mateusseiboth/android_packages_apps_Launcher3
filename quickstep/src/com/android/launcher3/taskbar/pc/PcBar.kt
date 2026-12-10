@@ -288,8 +288,9 @@ class PcBar(
         val bottom = (canvas.height - bottomGapPx).toFloat()
         val top = bottom - barHeightPx
         fillPaint.color = surfaceColor
-        fillPaint.alpha = alpha
-        linePaint.alpha = alpha
+        // Paint.alpha replaces the color's own: the glass tone is see-through, so scale it instead.
+        fillPaint.alpha = Color.alpha(surfaceColor) * alpha / 255
+        linePaint.alpha = Color.alpha(lineColor) * alpha / 255
         if (!mode.isFloating) {
             fillPaint.clearShadowLayer()
             barRect.set(0f, top, canvas.width.toFloat(), bottom)
