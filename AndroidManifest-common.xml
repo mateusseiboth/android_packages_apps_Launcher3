@@ -220,5 +220,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name="com.android.launcher3.icons.IconEditActivity"
+            android:autoRemoveFromRecents="true"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/IconEditTheme" />
+
     </application>
 </manifest>

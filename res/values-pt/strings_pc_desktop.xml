@@ -39,4 +39,16 @@
     <string name="pc_phone_hub_away">CapivaConnect: celular desconectado</string>
     <string name="icon_pack_title">Pacote de ícones</string>
     <string name="icon_pack_system_default">Padrão do sistema</string>
+    <string name="icon_edit_label">Editar</string>
+    <string name="icon_edit_title">Editar app</string>
+    <string name="icon_edit_name_hint">Nome</string>
+    <string name="icon_edit_change_icon">Trocar ícone</string>
+    <string name="icon_edit_reset">Restaurar</string>
+    <string name="icon_edit_save">Salvar</string>
+    <string name="icon_edit_pick_title">Escolher ícone</string>
+    <string name="icon_edit_source_app">Ícone do app</string>
+    <string name="icon_edit_source_gallery">Galeria ou arquivos</string>
+    <string name="icon_edit_pack_search">Buscar ícones</string>
+    <string name="icon_edit_pack_empty">Nenhum ícone encontrado.</string>
+    <string name="icon_edit_image_failed">Não foi possível usar esta imagem.</string>
 </resources>

@@ -2,6 +2,7 @@ package com.android.launcher3.popup;
 
 import static com.android.launcher3.AbstractFloatingView.TYPE_FOLDER;
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS;
+import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION;
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS_PREDICTION;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_DISMISS_PREDICTION_UNDO;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_PRIVATE_SPACE_INSTALL_SYSTEM_SHORTCUT_TAP;
@@ -36,6 +37,7 @@ import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.R;
 import com.android.launcher3.SecondaryDropTarget;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.icons.IconEditActivity;
 import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
 import com.android.launcher3.allapps.PrivateProfileManager;
 import com.android.launcher3.homescreenfiles.DesktopTrashIcon;
@@ -318,6 +320,38 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             dismissTaskMenuView();
             AbstractFloatingView.closeAllOpenViews(mTarget);
             SendToDesktop.send(view.getContext(), mItemInfo);
+        }
+    }
+
+    /**
+     * "Edit" in the menu of an app on a PC: its icon and name, see {@link IconEditActivity}. For
+     * every list of apps: the desktop, All Apps, the taskbar, its app list and search results.
+     */
+    @Nullable
+    public static <T extends ActivityContext> SystemShortcut<T> createEditApp(
+            T target, ItemInfo itemInfo, @Nullable View originalView) {
+        if (originalView == null
+                || !Utilities.isDesktopFormFactor(originalView.getContext())
+                || itemInfo.itemType != ITEM_TYPE_APPLICATION
+                || itemInfo.getTargetComponent() == null) {
+            return null;
+        }
+        return new EditAppShortcut<>(target, itemInfo, originalView);
+    }
+
+    private static class EditAppShortcut<T extends ActivityContext> extends SystemShortcut<T> {
+
+        EditAppShortcut(T target, ItemInfo itemInfo, @NonNull View originalView) {
+            super(R.drawable.ic_edit_no_shadow, R.string.icon_edit_label, target, itemInfo,
+                    originalView, false);
+        }
+
+        @Override
+        public void onClick(View view) {
+            dismissTaskMenuView();
+            AbstractFloatingView.closeAllOpenViews(mTarget);
+            IconEditActivity.start(view.getContext(), mItemInfo.getTargetComponent(),
+                    mItemInfo.user);
         }
     }
 
