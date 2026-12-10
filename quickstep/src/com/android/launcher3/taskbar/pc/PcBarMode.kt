@@ -39,7 +39,7 @@ enum class PcBarMode(
 
     /** Space between the bar and the screen's bottom edge, in dp. */
     val bottomGapDp: Int
-        get() = if (isFloating) 10 else 0
+        get() = if (isFloating) 6 else 0
 
     /**
      * Whether Back, Home, Overview and the phone can sit at the bar's start instead of its end
