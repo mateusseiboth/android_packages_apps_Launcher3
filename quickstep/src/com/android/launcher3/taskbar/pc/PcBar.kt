@@ -254,6 +254,7 @@ class PcBar(
 
     private var taskbarView: View? = null
     private var navContainer: View? = null
+    private var lastNavWidth = 0
 
     /** CapivaConnect's button ([PcPhoneButton]), first of the buttons, when the taskbar has it. */
     var phoneButton: View? = null
@@ -367,7 +368,20 @@ class PcBar(
 
     // ---- Dock layout ----
 
-    private fun navWidth(): Int = navContainer?.takeIf { it.visibility == View.VISIBLE }?.width ?: 0
+    /**
+     * The room the buttons take in the dock: nothing while none of them is shown (gesture
+     * navigation without them, or all hidden), so no gap is left where they would be.
+     */
+    private fun navWidth(): Int {
+        val container = navContainer as? ViewGroup ?: return 0
+        if (container.visibility != View.VISIBLE || !context.hasNavButtons()) return 0
+        val isAnyShown =
+            (0 until container.childCount).any {
+                val child = container.getChildAt(it)
+                child.visibility == View.VISIBLE && child.alpha > 0f
+            }
+        return if (isAnyShown) container.width else 0
+    }
 
     private val groupJointPx: Int
         get() = groupGapPx * 2 + dividerSlotPx
@@ -514,8 +528,12 @@ class PcBar(
         if (navContainer === container) return
         navContainer = container
         // A dock places the apps around the buttons' width: lay them out again when it changes.
-        container.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ ->
-            if (mode.isDock && r - l != or - ol) taskbarView?.requestLayout()
+        container.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val width = navWidth()
+            if (mode.isDock && width != lastNavWidth) {
+                lastNavWidth = width
+                taskbarView?.requestLayout()
+            }
         }
     }
 
