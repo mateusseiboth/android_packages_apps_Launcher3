@@ -16,8 +16,92 @@
 
 <!-- Desktop taskbar pinned apps, in Googlebook's order of roles: browser, email, calendar,
      messages, media, photos, files, then system settings. The hotseat is the taskbar on the
-     desktop, so the workspace starts empty. -->
+     desktop. The desktop itself starts with two columns of apps at the top left, the clock at the
+     top right and the Trash at the bottom right (negative cells count from the last column and
+     row, so the grid's size does not matter). Every entry is resolved on the device, so one file
+     serves both editions: an app or widget that is not installed is skipped. This file is read
+     only when a desktop is created (a new user or after a reset). -->
 <favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">
+
+    <!-- Store: Play Store, or the F-Droid store of the microG edition -->
+    <resolve
+        launcher:screen="0"
+        launcher:x="0"
+        launcher:y="0" >
+        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.android.vending;end" />
+        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=org.fdroid.fdroid;end" />
+    </resolve>
+
+    <!-- Browser: Chrome, or our Chromium -->
+    <resolve
+        launcher:screen="0"
+        launcher:x="1"
+        launcher:y="0" >
+        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_BROWSER;end" />
+        <favorite launcher:uri="http://www.example.com/" />
+    </resolve>
+
+    <!-- Files -->
+    <resolve
+        launcher:screen="0"
+        launcher:x="0"
+        launcher:y="1" >
+        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_FILES;end" />
+        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;component=com.android.documentsui/.LauncherActivity;end" />
+    </resolve>
+
+    <!-- Settings -->
+    <resolve
+        launcher:screen="0"
+        launcher:x="1"
+        launcher:y="1" >
+        <favorite launcher:uri="#Intent;action=android.settings.SETTINGS;end" />
+    </resolve>
+
+    <!-- Gallery: Photos, or our Gallery -->
+    <resolve
+        launcher:screen="0"
+        launcher:x="0"
+        launcher:y="2" >
+        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_GALLERY;end" />
+        <favorite launcher:uri="#Intent;type=images/*;end" />
+    </resolve>
+
+    <!-- Calendar -->
+    <resolve
+        launcher:screen="0"
+        launcher:x="1"
+        launcher:y="2" >
+        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_CALENDAR;end" />
+    </resolve>
+
+    <!-- Trash (Files app), bottom right. If the Files app is not listed yet, the launcher adds it
+         at the first free cell once it is. -->
+    <favorite
+        launcher:packageName="org.lineageos.pcfiles"
+        launcher:className="org.lineageos.pcfiles.TrashActivity"
+        launcher:screen="0"
+        launcher:x="-1"
+        launcher:y="-1" />
+
+    <!-- Clock and date, top right: AOSP's Clock, or Google's Clock in the Google apps edition. -->
+    <appwidget
+        launcher:packageName="com.android.deskclock"
+        launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
+        launcher:screen="0"
+        launcher:x="-3"
+        launcher:y="0"
+        launcher:spanX="3"
+        launcher:spanY="2" />
+    <appwidget
+        launcher:packageName="com.google.android.deskclock"
+        launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
+        launcher:screen="0"
+        launcher:x="-3"
+        launcher:y="0"
+        launcher:spanX="3"
+        launcher:spanY="2" />
+
 
     <!-- Browser -->
     <resolve
