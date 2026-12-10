@@ -77,7 +77,6 @@ import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.IRemoteCallback;
-import android.os.Looper;
 import android.os.Process;
 import android.os.Trace;
 import android.provider.Settings;
@@ -327,7 +326,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final boolean mIsSingleBar;
     private final boolean mIsAutoHide;
     private boolean mAutoHideRevealed;
-    private final Handler mAutoHideHandler = new Handler(Looper.getMainLooper());
+    // On the taskbar's own thread (getUiExecutor, TASKBAR_UI_THREAD when that flag is on): hiding the bar from the
+    // main thread touched its window from the wrong thread and crashed the launcher (#229).
+    private final Handler mAutoHideHandler = getUiExecutor().getHandler();
     private final Runnable mAutoHideRunnable = () -> setAutoHideRevealed(false);
     private final boolean mIsClassicBar;
     // Settings.Secure pc_bar_dock as read, also where the layout ignores it (classic).
