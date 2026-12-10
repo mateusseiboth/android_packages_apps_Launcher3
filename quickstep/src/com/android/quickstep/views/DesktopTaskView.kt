@@ -245,9 +245,9 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         return Button(ContextThemeWrapper(context, buttonStyle.resourceId), null, 0, 0).apply {
             setText(R.string.recents_clear_all)
             background = Themes.getAttrDrawable(context, R.attr.addDesktopButtonBackgroundDrawable)
+            // Shown and faded with [deskButtons], which holds it: its own alpha and visibility
+            // stay as they are, or it never shows.
             setOnClickListener { recentsView?.dismissAllTasks() }
-            alpha = 0f
-            isInvisible = true
         }
     }
 
@@ -334,17 +334,8 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
                 remoteTargetHandle.taskViewSimulator.setTaskRectTransform(transform)
                 remoteTargetHandle.taskViewSimulator.apply(remoteTargetHandle.transformParams)
 
-                val targetAlpha =
-                    when {
-                        // Animate to hide a task window that should not show in the desktop
-                        // tile.
-                        !renderedInOverview -> 1f - explodeProgress
-                        // Obscured windows should be treated similarly to minimized windows and
-                        // should fade in. Activated windows should stay visible however.
-                        isObscured && taskId != taskIdReorderToFront -> explodeProgress
-                        // Regular windows will stay opaque if they should be shown.
-                        else -> 1f
-                    }
+                // The cards draw the windows' snapshots, so the live windows stay hidden.
+                val targetAlpha = 0f
                 remoteTargetHandle.transformParams.setTargetAlpha(targetAlpha)
             }
 

@@ -105,7 +105,13 @@ constructor(
                         }
                         else -> false
                     }
-                val isLiveTile = runningTaskIds == taskIds && !runningTaskShowScreenshot
+                // A desk in Overview draws every window from its own snapshot: its live windows
+                // are the ones in the gesture's leash, which a full screen app hides the rest of,
+                // so live tiles left the cards empty and the app's one off its frame.
+                val isLiveTile =
+                    taskViewType != TaskViewType.DESKTOP &&
+                        runningTaskIds == taskIds &&
+                        !runningTaskShowScreenshot
                 val taskData = mapToTaskData(taskModels, isLiveTile)
 
                 mapToTaskTile(taskData, overlayEnabled, isCentralTask)
