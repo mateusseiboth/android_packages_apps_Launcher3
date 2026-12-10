@@ -30,6 +30,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.taskbar.overlay.TaskbarOverlayContext;
 import com.android.launcher3.taskbar.pc.PcBar;
+import com.android.launcher3.util.WindowBlurState;
 
 import java.util.Optional;
 
@@ -92,6 +93,14 @@ public class TaskbarAllAppsContainerView extends
         searchLp.setMarginStart(innerPadding);
         searchLp.setMarginEnd(innerPadding);
         getSearchView().setLayoutParams(searchLp);
+    }
+
+    /** The floating panel has glass whenever the taskbar has it: the same window blur state. */
+    @Override
+    protected boolean isBackgroundBlurEnabled() {
+        return isFloatingSheet()
+                ? WindowBlurState.getInstance(getContext()).getValue()
+                : super.isBackgroundBlurEnabled();
     }
 
     /**

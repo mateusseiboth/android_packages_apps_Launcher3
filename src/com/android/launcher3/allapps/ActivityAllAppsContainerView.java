@@ -852,7 +852,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         return mBottomSheetBackgroundColorOverBlur;
     }
 
-    boolean isBackgroundBlurEnabled() {
+    protected boolean isBackgroundBlurEnabled() {
         return mActivityContext.isAllAppsBackgroundBlurEnabled();
     }
 
