@@ -1487,8 +1487,11 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         boolean isNavbarOnRight = location.isOnLeft(mNavButtonsView.isLayoutRtl());
         DeviceProfile dp = mContext.getDeviceProfile();
         float navBarTargetStartX;
-        if (!mContext.isUserSetupComplete() || mContext.isPhoneMode()) {
-            // Skip additional translations on the nav bar container while in SUW or phone layout
+        if (!mContext.isUserSetupComplete() || mContext.isPhoneMode()
+                || mContext.getPcBar() != null) {
+            // Skip additional translations on the nav bar container while in SUW or phone layout.
+            // A PC's bar places the buttons inside itself, where its layout put them: the bubble
+            // bar's centering would draw them outside the bar, in the gap beside it.
             return 0;
         } else if (mContext.shouldStartAlignTaskbar()) {
             int navBarSpacing = dp.getHotseatProfile().getInlineNavButtonsEndSpacingPx();
@@ -1521,7 +1524,8 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
     }
 
     private float getImeSwitcherTranslationX(BubbleBarLocation location) {
-        if (!mContext.isUserSetupComplete() || mContext.isPhoneMode()) {
+        if (!mContext.isUserSetupComplete() || mContext.isPhoneMode()
+                || mContext.getPcBar() != null) {
             // Skip additional translations on the nav bar container while in SUW or phone layout
             return 0;
         }
