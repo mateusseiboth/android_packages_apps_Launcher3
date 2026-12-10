@@ -149,7 +149,12 @@ public class TaskbarOverlayContext extends BaseTaskbarContext {
 
     @Override
     public boolean isAllAppsBackgroundBlurEnabled() {
-        return !shouldReduceWorkspaceBlurUsage(this) && BlurUtils.supportsBlursOnWindows()
+        // A PC's floating panel goes by the same state as the taskbar's glass (WindowBlurState:
+        // cross-window blur on and Transparency and blur on). supportsBlursOnWindows also asks for
+        // ActivityManager.isHighEndGfx, which some PCs fail, and the panel stayed opaque there.
+        boolean isPc = getResources().getBoolean(R.bool.desktop_form_factor);
+        return !shouldReduceWorkspaceBlurUsage(this)
+                && (isPc || BlurUtils.supportsBlursOnWindows())
                 && WindowBlurState.getInstance(this).getValue();
     }
 
