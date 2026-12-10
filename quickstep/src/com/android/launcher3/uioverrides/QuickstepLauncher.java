@@ -544,6 +544,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         shortcuts.add(EMPTY_TRASH);
         shortcuts.addAll(getSplitShortcuts());
         shortcuts.add(WIDGETS);
+        shortcuts.add(SystemShortcut::createEditApp);
         shortcuts.add(INSTALL);
         // TODO(b/444744861): Update private space apps to have its own container.
         boolean isPinnable = itemInfo instanceof ItemInfoWithIcon info

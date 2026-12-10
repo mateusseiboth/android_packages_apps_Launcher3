@@ -162,20 +162,66 @@ class IconPack(private val context: Context, val packageName: String) {
     }
 
     private fun readAppFilter(): AppFilter {
-        val r = res ?: return EMPTY
-        return try {
-            val id = r.getIdentifier("appfilter", "xml", packageName)
-            if (id != 0) {
-                r.getXml(id).use { read(it) }
-            } else {
-                r.assets.open("appfilter.xml").use { stream ->
-                    read(Xml.newPullParser().apply { setInput(stream, null) })
-                }
+        val filter =
+            try {
+                withParser("appfilter") { read(it) }
+            } catch (e: Exception) {
+                Log.w(TAG, "No usable appfilter.xml in $packageName", e)
+                null
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "No usable appfilter.xml in $packageName", e)
-            EMPTY
+        return filter ?: EMPTY
+    }
+
+    /** Runs [block] on the pack's res/xml or assets file called [name], null when it has none. */
+    private fun <T> withParser(name: String, block: (XmlPullParser) -> T): T? {
+        val r = res ?: return null
+        val id = r.getIdentifier(name, "xml", packageName)
+        if (id != 0) return r.getXml(id).use(block)
+        return r.assets.open("$name.xml").use { stream ->
+            block(Xml.newPullParser().apply { setInput(stream, null) })
         }
+    }
+
+    /**
+     * The drawable of this pack that is its own match for [component], null when it has none.
+     * Without it the app's icon is drawn on the pack's fallback images.
+     */
+    fun findMatch(component: ComponentName): String? =
+        appFilter.components[component] ?: appFilter.packages[component.packageName]
+
+    /** The icon [name] as the pack drew it, to show in a list; null when the pack has no such. */
+    fun loadIcon(name: String, dpi: Int): Drawable? = loadDrawable(name, dpi)
+
+    /**
+     * Every icon the pack offers: the ones in its drawable.xml (or the appfilter when it has none)
+     * that exist as drawables, by name.
+     */
+    fun listIcons(): List<String> {
+        val r = res ?: return emptyList()
+        val listed =
+            try {
+                withParser("drawable") { parser -> parser.readDrawableNames() }
+            } catch (e: Exception) {
+                null
+            }
+        val names = listed.orEmpty() + appFilter.components.values
+        return names
+            .distinct()
+            .filter { r.getIdentifier(it, "drawable", packageName) != 0 }
+            .sortedBy { it.lowercase() }
+    }
+
+    /** The drawable attribute of every item of a drawable.xml. */
+    private fun XmlPullParser.readDrawableNames(): List<String> {
+        val names = ArrayList<String>()
+        var type = eventType
+        while (type != XmlPullParser.END_DOCUMENT) {
+            if (type == XmlPullParser.START_TAG && name == "item") {
+                getAttributeValue(null, "drawable")?.takeIf(String::isNotBlank)?.let(names::add)
+            }
+            type = next()
+        }
+        return names
     }
 
     private fun read(parser: XmlPullParser): AppFilter {
@@ -271,6 +317,9 @@ class IconPack(private val context: Context, val packageName: String) {
                 .sortedBy { it.second.toString().lowercase() }
                 .toList()
         }
+
+        /** [icon] kept as it is drawn, as a pack's icon is: for an icon the user picked. */
+        @JvmStatic fun flat(icon: Drawable): Drawable = PackIconDrawable(icon)
 
         /**
          * What identifies the icons of [pkg] as installed now, for the icon state: empty when

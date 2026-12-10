@@ -156,6 +156,8 @@ public class TaskbarPopupController implements TaskbarControllers.LoggableTaskba
         shortcuts.add(SystemShortcut::createUninstallFromAllApps);
         // Every app of the taskbar and its All Apps (desktop form factor only, see SendToDesktop).
         shortcuts.add(SystemShortcut::createSendToDesktop);
+        // Edit the app's icon and name (desktop form factor only, see IconEditActivity).
+        shortcuts.add(SystemShortcut::createEditApp);
 
         if (Flags.enableMultiInstanceMenuTaskbar()
                 && DesktopModeStatus.canEnterDesktopMode(mContext)

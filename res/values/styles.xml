@@ -583,4 +583,12 @@
         <item name="android:windowAnimationStyle">@android:style/Animation</item>
         <item name="android:windowShowWallpaper">false</item>
     </style>
+
+    <!-- The Edit dialog of an app's icon and name: a floating window over whatever is behind -->
+    <style name="IconEditTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@drawable/icon_edit_background</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
 </resources>

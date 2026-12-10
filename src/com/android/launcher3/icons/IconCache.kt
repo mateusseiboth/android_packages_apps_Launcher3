@@ -36,6 +36,7 @@ import androidx.annotation.VisibleForTesting
 import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherSettings.Favorites
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
 import com.android.launcher3.Utilities
 import com.android.launcher3.Utilities.ATLEAST_V
@@ -92,6 +93,7 @@ constructor(
     iconProvider: LauncherIconProvider,
     private val installSessionHelper: InstallSessionHelper,
     private val iconPool: IconPool,
+    private val iconOverrides: IconOverrides,
     private val instantAppResolver: InstantAppResolver,
     lifecycle: DaggerSingletonTracker,
 ) :
@@ -573,6 +575,26 @@ constructor(
         bitmap?.withFlags(getUserFlagOpLocked(user)) ?: getDefaultIcon(user)
 
     private fun applyCacheEntry(entry: CacheEntry, info: ItemInfoWithIcon) {
+        applyCacheEntryAsLoaded(entry, info)
+        applyOverride(info)
+    }
+
+    /**
+     * The icon and name the user gave the app on the Edit dialog win over what was loaded, and
+     * over the global icon pack. An icon pack that is gone leaves the loaded icon.
+     */
+    private fun applyOverride(info: ItemInfoWithIcon) {
+        if (!iconOverrides.hasAny() || info.itemType != ITEM_TYPE_APPLICATION) return
+        val component = info.targetComponent ?: return
+        val override = iconOverrides.get(component, info.user) ?: return
+        override.label?.let {
+            info.title = Utilities.trim(it)
+            info.contentDescription = getUserBadgedLabel(it, info.user)
+        }
+        iconOverrides.getBitmap(component, info.user, override)?.let { info.bitmap = it }
+    }
+
+    private fun applyCacheEntryAsLoaded(entry: CacheEntry, info: ItemInfoWithIcon) {
         info.title = Utilities.trim(entry.title)
         info.contentDescription =
             if (info.isFileSystemFolderItem())
