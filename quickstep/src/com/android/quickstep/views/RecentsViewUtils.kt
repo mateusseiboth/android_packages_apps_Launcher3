@@ -1065,20 +1065,26 @@ constructor(
      * Prioritize launching live tile desktop, then current page desktop, and otherwise any desktop
      * that is available.
      *
+     * A desk made only for Overview ([INACTIVE_DESK_ID]) is skipped: launching it goes home
+     * (DesktopTaskView.launchTaskWithDesktopController), and home in desktop-first mode comes back
+     * here, which looped forever on the main thread (#205). Without a real desk this returns null
+     * and the caller goes home as usual.
+     *
      * @return provides runnable list to attach runnable at end of Desktop Mode launch
      */
     fun returnToDesktop(): RunnableList? =
         with(recentsView) {
             val desktopTaskView =
-                (runningTaskView as? DesktopTaskView)
-                    ?: currentPageTaskView as? DesktopTaskView
-                    ?: lastDesktopTaskView
+                listOf(runningTaskView, currentPageTaskView).firstOrNull { it.isRealDesk() }
+                    ?: taskViews.lastOrNull { it.isRealDesk() }
                     ?: return null
             if (!isTaskViewVisible(desktopTaskView)) {
                 snapToPageImmediately(indexOfChild(desktopTaskView))
             }
             return desktopTaskView.launchWithAnimation()
         }
+
+    private fun TaskView?.isRealDesk() = this is DesktopTaskView && deskId != INACTIVE_DESK_ID
 
     @AssistedFactory
     interface Factory {
