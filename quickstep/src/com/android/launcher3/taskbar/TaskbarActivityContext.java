@@ -1077,6 +1077,11 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         return mNavMode == NavigationMode.NO_BUTTON;
     }
 
+    /** Returns whether Back, Home and Overview show: a PC's taskbar has them with gestures too. */
+    public boolean hasNavButtons() {
+        return !isGestureNav() || isDesktopFormFactor();
+    }
+
     public boolean imeDrawsImeNavBar() {
         return mImeDrawsImeNavBar;
     }

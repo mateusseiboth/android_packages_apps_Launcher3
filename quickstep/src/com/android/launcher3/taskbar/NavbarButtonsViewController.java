@@ -376,7 +376,10 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         // won't show up if the expressive theme is enabled and simple view is disabled
         final boolean shouldShowInSetup = !mContext.isUserSetupComplete()
                 && (!mIsExpressiveThemeEnabled || mContext.isSimpleViewEnabled());
-        final boolean alwaysShowButtons = isThreeButtonNav || shouldShowInSetup;
+        // A PC's taskbar shows Back, Home and Overview with gestures too: the pointer has no
+        // edge swipe to stand in for them.
+        final boolean alwaysShowButtons = isThreeButtonNav || shouldShowInSetup
+                || mContext.isDesktopFormFactor();
 
         // Make sure to remove nav bar buttons translation when any of the following occur:
         // - Notification shade is expanded
@@ -505,7 +508,7 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                             (flags & FLAG_KEYGUARD_OCCLUDED) != 0;
                     return (flags & FLAG_DISABLE_BACK) == 0
                             && (flags & FLAG_TASKBAR_STASHED_ON_CD) == 0
-                            && (!mContext.isGestureNav() || !mContext.isUserSetupComplete())
+                            && (mContext.hasNavButtons() || !mContext.isUserSetupComplete())
                             && ((flags & FLAG_KEYGUARD_VISIBLE) == 0 || showingOnKeyguard);
                 }));
         // Hide back button in SUW if keyboard is showing (IME draws its own back).
@@ -561,7 +564,7 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                 });
         mPropertyHolders.add(new StatePropertyHolder(mRecentsButton,
                 flags -> (flags & FLAG_KEYGUARD_VISIBLE) == 0 && (flags & FLAG_DISABLE_RECENTS) == 0
-                        && !mContext.isNavBarKidsModeActive() && !mContext.isGestureNav()
+                        && !mContext.isNavBarKidsModeActive() && mContext.hasNavButtons()
                         && (flags & FLAG_TASKBAR_STASHED_ON_CD) == 0
                         && (flags & FLAG_CUEBAR_VISIBLE) == 0));
 
@@ -643,7 +646,7 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         return ((flags & FLAG_KEYGUARD_VISIBLE) == 0
                 || (flags & FLAG_KEYGUARD_OCCLUDED) != 0)
                 && (flags & FLAG_DISABLE_HOME) == 0
-                && !mContext.isGestureNav()
+                && mContext.hasNavButtons()
                 && mIsUserUnlocked;
     }
 
