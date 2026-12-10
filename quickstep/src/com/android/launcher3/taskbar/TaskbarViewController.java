@@ -569,10 +569,19 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
     }
 
     /**
+     * Returns whether the taskbar icons stay where they are laid out, with no transient or pinned
+     * taskbar translation or scale. A PC's bar always does: in gesture navigation that translation
+     * moved the first icon (the Start pill, in the classic layout) off the screen's left edge.
+     */
+    private boolean isPinningAnimationOff() {
+        return mActivity.isThreeButtonNav() || mActivity.getPcBar() != null;
+    }
+
+    /**
      * Applies scale properties for the taskbar icons
      */
     private void updateTaskbarIconsScale() {
-        if (mActivity.isThreeButtonNav()) return;
+        if (isPinningAnimationOff()) return;
         float scale = mTaskbarIconScaleForPinning.value;
         View[] iconViews = mTaskbarView.getIconViews();
 
@@ -606,7 +615,7 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
     }
 
     void updateTaskbarIconTranslationXForPinning(boolean updateShiftXForBubbleBar) {
-        if (mActivity.isThreeButtonNav()) return;
+        if (isPinningAnimationOff()) return;
         View[] iconViews = mTaskbarView.getIconViews();
         float scale = mTaskbarIconTranslationXForPinning.value;
         float transientTaskbarAllAppsOffset = mActivity.getResources().getDimension(
@@ -755,7 +764,7 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
      * Computes translation y for taskbar pinning.
      */
     private float getTaskbarIconTranslationYForPinningValue() {
-        if (mControllers.getSharedState() == null || mActivity.isThreeButtonNav()) return 0f;
+        if (mControllers.getSharedState() == null || isPinningAnimationOff()) return 0f;
 
         float scale = mTaskbarIconTranslationYForPinning.value;
         float taskbarIconTranslationYForPinningValue;
