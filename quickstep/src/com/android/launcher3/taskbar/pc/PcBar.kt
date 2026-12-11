@@ -79,6 +79,16 @@ class PcBar(
 
     private fun px(dp: Float): Int = (dp * density).roundToInt()
 
+    /**
+     * Taskbar size (Settings.Secure pc_taskbar_size): the bar, its buttons, icons and lines grow by
+     * this factor. Read when the taskbar is made, which TaskbarManagerImpl does again when it
+     * changes.
+     */
+    val sizeLevel = PcBarSize.read(context)
+    private val sizeScale = PcBarSize.scaleOf(sizeLevel)
+
+    private fun scaled(dp: Int): Int = (dp * sizeScale).roundToInt()
+
     private val isClassic = mode == PcBarMode.CLASSIC
 
     /**
@@ -95,7 +105,7 @@ class PcBar(
     private val isNavOnLeft: Boolean
         get() = isNavAtStart != isRtl
 
-    val barHeightPx = px(mode.barHeightDp.toFloat())
+    val barHeightPx = px(mode.barHeightDp * sizeScale)
     val bottomGapPx = px(mode.bottomGapDp.toFloat())
 
     /** Space the taskbar takes at the screen's bottom: the bar and the gap under it. */
@@ -108,19 +118,19 @@ class PcBar(
     // Between the groups of a dock: a gap, a 1 dp line with 4 dp on each side, a gap.
     private val groupGapPx = px(6f)
     private val dividerSlotPx = px(9f)
-    private val dividerHeightPx = px(24f).toFloat()
+    private val dividerHeightPx = px(24f * sizeScale).toFloat()
     private val lineWidthPx = max(1, px(1f)).toFloat()
     private val shadowBlurPx = px(18f).toFloat()
     private val shadowOffsetPx = px(6f).toFloat()
 
     /** App buttons: a 46 dp tile holding a 30 dp icon (40 and 22 in the classic layout). */
-    val tileSizeDp = if (isClassic) 40 else 46
+    val tileSizeDp = scaled(if (isClassic) 40 else 46)
 
     /**
      * Size of the icon bitmap whose visible part is 30 dp. The classic layout's is 22 dp, a little
      * more than the Start glyph: at 26 dp the icons looked too big on its lower bar (#164).
      */
-    val iconSpecDp = if (isClassic) 24 else 33
+    val iconSpecDp = scaled(if (isClassic) 24 else 33)
     val iconSizePx = px(iconSpecDp.toFloat())
 
     /** Half of the space between two app buttons. */
@@ -147,7 +157,7 @@ class PcBar(
     val appsButtonLineSlotPx = dividerSlotPx
     // The Start glyph is smaller than an app icon, inside its pill with room around it: at an app
     // icon's size it touched the pill's edges and its magnifier was cut off.
-    private val startGlyphVisualDp = if (isClassic) 20f else 22f
+    private val startGlyphVisualDp = (if (isClassic) 20f else 22f) * sizeScale
     // The Start glyph (ic_taskbar_all_apps_start) fills about 81% of its box.
     val appsGlyphSizePx = px(startGlyphVisualDp / START_GLYPH_FILL)
     // The pill is an app button's hover tile, 3 dp inside the button.

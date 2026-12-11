@@ -82,6 +82,7 @@ import com.android.launcher3.statehandlers.DesktopVisibilityController;
 import com.android.launcher3.statehandlers.DesktopVisibilityController.DesktopVisibilityListener;
 import com.android.launcher3.statemanager.StatefulActivity;
 import com.android.launcher3.taskbar.TaskbarNavButtonController.TaskbarNavButtonCallbacks;
+import com.android.launcher3.taskbar.pc.PcBarSize;
 import com.android.launcher3.taskbar.unfold.NonDestroyableScopedUnfoldTransitionProgressProvider;
 import com.android.launcher3.util.ListenableStream;
 import com.android.launcher3.util.LockedUserState;
@@ -396,6 +397,24 @@ public class TaskbarManagerImpl {
                 .forEach(getTaskbarUiThread(),
                         v -> onSettingChanged(v, TaskbarActivityContext::isPhoneHubSetting));
         cleanupTasks.addCloseable(getTaskbarUiThread(), phoneHubSafeCloseable);
+
+        // The taskbar's size (Settings > System > Taskbar) is read when the taskbar is made.
+        ContentObserver barSizeObserver = new ContentObserver(getTaskbarUiThread().getHandler()) {
+            @Override
+            public void onChange(boolean selfChange) {
+                mResources.forEach(resource -> {
+                    var activity = resource.getTaskbar();
+                    var pcBar = activity == null ? null : activity.getPcBar();
+                    if (pcBar != null && pcBar.getSizeLevel() != PcBarSize.read(mBaseContext)) {
+                        recreateTaskbarForDisplay(resource, 0, "pcTaskbarSize");
+                    }
+                });
+            }
+        };
+        mBaseContext.getContentResolver().registerContentObserver(
+                PcBarSize.URI, false, barSizeObserver);
+        cleanupTasks.addCloseable(getTaskbarUiThread(), () ->
+                mBaseContext.getContentResolver().unregisterContentObserver(barSizeObserver));
 
         // SystemUI says how wide its status area is once it is laid out: the icons make room for it.
         ContentObserver statusWidthObserver = new ContentObserver(getTaskbarUiThread().getHandler()) {
