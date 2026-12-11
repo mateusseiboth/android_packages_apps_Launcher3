@@ -264,9 +264,17 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val ALLAPPS_THEMED_ICONS = backedUpItem("pref_allapps_themed_icons", false)
         @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
         @JvmField val SHOW_DESKTOP_LABELS = backedUpItem("pref_desktop_show_labels", true)
-        /** Columns and rows of a PC's desktop (#239); 0 lets them follow the display. */
-        @JvmField val DESKTOP_GRID_COLUMNS = backedUpItem("desktop_grid_columns", 0)
-        @JvmField val DESKTOP_GRID_ROWS = backedUpItem("desktop_grid_rows", 0)
+        /**
+         * Columns and rows of a PC's desktop (#239); 0 lets them follow the display. The grid is
+         * built while the user is still locked (the taskbar starts at boot), so they live in the
+         * device protected storage, as the taskbar pinning does.
+         */
+        @JvmField
+        val DESKTOP_GRID_COLUMNS =
+            backedUpItem("desktop_grid_columns", 0, EncryptionType.DEVICE_PROTECTED)
+        @JvmField
+        val DESKTOP_GRID_ROWS =
+            backedUpItem("desktop_grid_rows", 0, EncryptionType.DEVICE_PROTECTED)
         @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
         @JvmField val SLEEP_GESTURE = backedUpItem("pref_sleep_gesture", false)
         @JvmField val WORKSPACE_LOCK = backedUpItem("pref_workspace_lock", false)
