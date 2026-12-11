@@ -116,6 +116,14 @@ class PcBar(
     private val sideInsetPx = if (mode == PcBarMode.SINGLE) px(10f) else 0
     private val cornerRadiusPx = px(16f).toFloat()
     private val paddingPx = px(if (isClassic) 6f else 8f)
+
+    /** Room before the classic layout's Start button, so the screen's edge does not cut it. */
+    val classicStartInsetPx = if (isClassic) paddingPx else 0
+
+    private val contextMenu by lazy { PcBarContextMenu(context) }
+
+    /** The menu of a right click on the bar's empty area, at [x] in [anchor] (#285). */
+    fun showContextMenu(anchor: View, x: Float) = contextMenu.show(anchor, x)
     // Between the groups of a dock: a gap, a 1 dp line with 4 dp on each side, a gap.
     private val groupGapPx = px(6f)
     private val dividerSlotPx = px(9f)

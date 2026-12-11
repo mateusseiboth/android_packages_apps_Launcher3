@@ -321,6 +321,10 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
                 mShouldTryStartAlign ? 0 : deviceProfile.getHotseatProfile().getBarEndOffset());
         // Classic layout: the status area sits between the icons and the buttons.
         availableWidth -= mActivityContext.getClassicStatusWidthPx();
+        PcBar pcBar = mActivityContext.getPcBar();
+        if (pcBar != null) {
+            availableWidth -= pcBar.getClassicStartInsetPx();
+        }
 
         // The space taken by an item icon used during layout.
         int iconSize = 2 * mItemMarginLeftRight + mIconTouchSize;
@@ -636,8 +640,9 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
                     supportsPinningPopup ? mControllerCallbacks : null);
         }
 
-        setOnTouchListener(
-                supportsPinningPopup ? mControllerCallbacks.getTaskbarTouchListener() : null);
+        // A PC's bar listens too: a right click on its empty area opens its own menu.
+        setOnTouchListener(supportsPinningPopup || mActivityContext.getPcBar() != null
+                ? mControllerCallbacks.getTaskbarTouchListener() : null);
     }
 
     private void removeAndRecycle(View view) {
@@ -1487,7 +1492,8 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
         int iconEnd = centerAlignIconEnd;
         if (mShouldTryStartAlign) {
             // The classic layout starts at the left edge: the buttons are not on this side.
-            int startSpacingPx = mActivityContext.isClassicBar() ? 0
+            int startSpacingPx = pcBar != null && mActivityContext.isClassicBar()
+                    ? pcBar.getClassicStartInsetPx()
                     : deviceProfile.getHotseatProfile().getInlineNavButtonsEndSpacingPx();
             // The bubble bar's place next to the buttons does not apply to the classic layout.
             if (!mActivityContext.isClassicBar()

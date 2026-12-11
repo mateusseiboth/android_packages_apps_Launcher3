@@ -37,6 +37,7 @@ import androidx.annotation.Nullable;
 
 import com.android.internal.jank.Cuj;
 import com.android.launcher3.BubbleTextView;
+import com.android.launcher3.taskbar.pc.PcBar;
 import com.android.launcher3.taskbar.bubbles.BubbleBarViewController;
 import com.android.launcher3.testing.TestLogging;
 import com.android.launcher3.testing.shared.TestProtocol;
@@ -305,7 +306,9 @@ public class TaskbarViewCallbacks {
         public boolean onDown(@NonNull MotionEvent event) {
             if (event.isFromSource(InputDevice.SOURCE_MOUSE)
                     && event.getButtonState() == MotionEvent.BUTTON_SECONDARY) {
-                maybeShowPinningView(event);
+                if (!maybeShowPcMenu(event)) {
+                    maybeShowPinningView(event);
+                }
             }
             return true;
         }
@@ -323,9 +326,19 @@ public class TaskbarViewCallbacks {
             }
         }
 
+        /** A PC's bar shows its menu for a right click on its empty area, not for a long press. */
+        private boolean maybeShowPcMenu(@NonNull MotionEvent event) {
+            PcBar pcBar = mActivity.getPcBar();
+            if (pcBar == null || mTaskbarView.isEventOverAnyItem(event)) {
+                return false;
+            }
+            pcBar.showContextMenu(mTaskbarView, event.getX());
+            return true;
+        }
+
         /** Returns true if the taskbar pinning popup view was shown for {@code event}. */
         private boolean maybeShowPinningView(@NonNull MotionEvent event) {
-            if (!mActivity.isPinnedTaskbar() || mTaskbarView.isEventOverAnyItem(event)) {
+            if (!mActivity.isPinnedTaskbar() || mActivity.getPcBar() != null || mTaskbarView.isEventOverAnyItem(event)) {
                 return false;
             }
             mControllers.taskbarPinningController.showPinningView(mTaskbarView, event.getRawX());

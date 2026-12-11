@@ -89,4 +89,8 @@
     <string name="icon_edit_pack_empty">No icons found.</string>
     <!-- Message when the chosen image cannot be used as an icon. [CHAR LIMIT=60] -->
     <string name="icon_edit_image_failed">Could not use this image.</string>
+    <!-- Right click menu of the taskbar: opens the taskbar's settings. [CHAR LIMIT=40] -->
+    <string name="pc_bar_menu_settings">Taskbar settings</string>
+    <!-- Right click menu of the taskbar: opens the task manager. [CHAR LIMIT=40] -->
+    <string name="pc_bar_menu_task_manager">Task Manager</string>
 </resources>
