@@ -35,6 +35,7 @@ import android.graphics.drawable.LayerDrawable
 import android.os.RemoteException
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -464,12 +465,13 @@ class PcBar(
 
     /**
      * SystemUI's status window ends where the dock's status area ends: it reads the distance from
-     * the screen's right edge (Settings.System pc_dock_status_end_px).
+     * the screen's right edge (Settings.System pc_dock_status_end_px, one per display: the dock is
+     * centered, so its end is another distance on each screen, #283).
      */
     private fun publishStatusEnd(endPx: Int) {
         if (endPx == publishedStatusEnd) return
         publishedStatusEnd = endPx
-        Settings.System.putInt(context.contentResolver, DOCK_STATUS_END, endPx)
+        Settings.System.putInt(context.contentResolver, dockStatusEndKey(context.displayId), endPx)
     }
 
     // ---- Navigation buttons ----
@@ -851,5 +853,9 @@ class PcBar(
 
         /** Settings.System, read by SystemUI: see [publishStatusEnd]. */
         const val DOCK_STATUS_END = "pc_dock_status_end_px"
+
+        /** The built-in display keeps the plain key; any other display's key ends with its id. */
+        fun dockStatusEndKey(displayId: Int): String =
+            if (displayId == Display.DEFAULT_DISPLAY) DOCK_STATUS_END else "${DOCK_STATUS_END}_$displayId"
     }
 }
