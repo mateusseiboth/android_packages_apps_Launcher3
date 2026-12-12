@@ -18,7 +18,6 @@ package com.android.launcher3.taskbar.pc
 
 import android.content.Context
 import android.net.Uri
-import android.os.UserHandle
 import android.provider.Settings
 
 /**
@@ -33,14 +32,12 @@ object PcBarSize {
 
     private val SCALES = mapOf(0 to 1f, 1 to 1.25f, 2 to 1.5f)
 
+    /**
+     * The setting of the user this launcher runs as. Not USER_CURRENT: while another user is in
+     * front (the login screen's system user) that needs INTERACT_ACROSS_USERS_FULL and threw.
+     */
     @JvmStatic
-    fun read(context: Context): Int =
-        Settings.Secure.getIntForUser(
-            context.contentResolver,
-            SETTING,
-            0,
-            UserHandle.USER_CURRENT,
-        )
+    fun read(context: Context): Int = Settings.Secure.getInt(context.contentResolver, SETTING, 0)
 
     @JvmStatic fun scaleOf(level: Int): Float = SCALES[level] ?: 1f
 }
