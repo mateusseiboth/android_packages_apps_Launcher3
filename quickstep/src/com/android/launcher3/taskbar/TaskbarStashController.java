@@ -457,7 +457,10 @@ public class TaskbarStashController implements TaskbarControllers.LoggableTaskba
         if (!mControllers.uiController.supportsVisualStashing()) {
             return false;
         }
-        if (!mActivity.isPrimaryDisplay()) {
+        // A PC's bar (#486) never stashes, on any display: its bar stays drawn, so a taskbar of
+        // another display that stashed when the focus went to another display kept showing while
+        // it told the apps it took no room, and maximized windows went under it.
+        if (!mActivity.isPrimaryDisplay() && mActivity.getPcBar() == null) {
             return true;
         }
         return !mActivity.isThreeButtonNav();
