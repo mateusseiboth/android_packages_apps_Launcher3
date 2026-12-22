@@ -1256,6 +1256,7 @@ public class TaskbarManagerImpl {
                 resource.debugMsg("createTaskbarActivityContext: display null");
                 return null;
             }
+            PcDisplaySettings.adoptDisplay(mBaseContext, display);
 
             Context navigationBarPanelContext = mBaseContext.createWindowContext(display,
                     TYPE_NAVIGATION_BAR_PANEL, null);

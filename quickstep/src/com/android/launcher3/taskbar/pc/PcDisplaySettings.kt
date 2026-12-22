@@ -29,7 +29,8 @@ import java.util.Locale
  *
  * The built-in display keeps the plain name, so what was set before stays. Any other display adds
  * its uniqueId, which stays the same across boots and plugs, unlike its displayId. A display with
- * no value of its own takes the plain one. SystemUI's PcBarSettings, the shell's DisplayLayout and
+ * no value of its own takes the plain one, but the first taskbar on an external display gives it its
+ * own values ([adoptDisplay]), so that changing the built-in display's options leaves it as it is. SystemUI's PcBarSettings, the shell's DisplayLayout and
  * Settings' PcTaskbarDisplays build the same names: change them together.
  */
 object PcDisplaySettings {
@@ -55,6 +56,30 @@ object PcDisplaySettings {
         val resolver = context.contentResolver
         val own = Settings.Secure.getString(resolver, keyOf(name, display))?.toIntOrNull()
         return own ?: Settings.Secure.getInt(resolver, name, default)
+    }
+
+    /** Each option a display keeps, with the value used when even the plain name is unset. */
+    private val OPTIONS =
+        mapOf(
+            AUTO_HIDE to 0,
+            PcBarSize.SETTING to 0,
+            PcBar.PINNED_LIMIT to PcBar.DEFAULT_PINNED_LIMIT,
+        )
+
+    /**
+     * Gives the external [display] its own value of each option it has none of yet, the plain one
+     * it was taking until now. Without it the display followed the built-in one: Settings writes
+     * the plain name for the built-in display, the one its page starts on.
+     */
+    @JvmStatic
+    fun adoptDisplay(context: Context, display: Display) {
+        if (display.displayId == Display.DEFAULT_DISPLAY) return
+        val resolver = context.contentResolver
+        OPTIONS.forEach { (name, default) ->
+            val key = keyOf(name, display)
+            if (Settings.Secure.getString(resolver, key) != null) return@forEach
+            Settings.Secure.putInt(resolver, key, Settings.Secure.getInt(resolver, name, default))
+        }
     }
 
     /** Whether the Settings.Secure [uri] is the option [name] of some display. */
