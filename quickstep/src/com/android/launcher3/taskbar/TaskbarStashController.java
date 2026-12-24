@@ -413,7 +413,12 @@ public class TaskbarStashController implements TaskbarControllers.LoggableTaskba
 
         mTaskbarBackgroundAlphaForStash.setValue(shouldHideTaskbarBackground ? 0 : 1);
 
-        notifyStashChange(/* visible */ false, /* stashed */ isStashedInApp());
+        // Report the state the flags above put the taskbar in (FLAG_IN_APP is set, as assumed).
+        // Reporting "not visible" here was only corrected when FLAG_IN_APP changed later, which
+        // never happens for a taskbar recreated while an app is on top (display mode change, #557):
+        // SystemUI kept treating the taskbar as hidden and drew the gesture bar over it. When
+        // Launcher is the one on top, FLAG_IN_APP is cleared soon after and that notifies again.
+        notifyStashChange(/* visible */ hasAnyFlag(FLAGS_IN_APP), /* stashed */ isStashedInApp());
 
         mControllers.runAfterInit(() -> {
             if  (shouldAllowTaskbarToAutoStash()) {
