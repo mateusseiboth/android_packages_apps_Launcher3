@@ -173,9 +173,11 @@ import com.android.launcher3.dragndrop.DragView;
 import com.android.launcher3.dragndrop.LauncherDragController;
 import com.android.launcher3.folder.Folder;
 import com.android.launcher3.folder.FolderIcon;
+import com.android.launcher3.homescreenfiles.AddInstallToDesktopTask;
 import com.android.launcher3.homescreenfiles.AddTrashToDesktopTask;
 import com.android.launcher3.homescreenfiles.DesktopFileActions;
 import com.android.launcher3.homescreenfiles.DesktopTrashIcon;
+import com.android.launcher3.homescreenfiles.LiveInstallIcon;
 import com.android.launcher3.keyboard.ViewGroupFocusHelper;
 import com.android.launcher3.lineage.LineageUtils;
 import com.android.launcher3.logger.LauncherAtom;
@@ -2205,6 +2207,12 @@ public class Launcher extends StatefulActivity<LauncherState>
         if (Utilities.isDesktopFormFactor(this)
                 && !LauncherPrefs.get(this).get(DesktopTrashIcon.PREF_TRASH_ADDED)) {
             mModel.enqueueModelUpdateTask(new AddTrashToDesktopTask());
+        }
+        // The live session's desktop also gets Install LineageOS, once.
+        if (Utilities.isDesktopFormFactor(this)
+                && LiveInstallIcon.isLiveSession()
+                && !LauncherPrefs.get(this).get(LiveInstallIcon.PREF_INSTALL_ADDED)) {
+            mModel.enqueueModelUpdateTask(new AddInstallToDesktopTask());
         }
     }
 
