@@ -75,17 +75,6 @@
         <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_CALENDAR;end" />
     </resolve>
 
-    <!-- Install LineageOS, on the live session only. PcInstaller enables its InstallEntry alias for a
-         live boot and its UpdatesEntry alias for an installed system, and a disabled component is
-         not found here, so this entry is skipped on an installed system. The live session's user
-         data is in RAM, so the desktop is created again at every live boot. -->
-    <favorite
-        launcher:packageName="org.lineageos.pcinstaller"
-        launcher:className="org.lineageos.pcinstaller.InstallEntry"
-        launcher:screen="0"
-        launcher:x="0"
-        launcher:y="3" />
-
     <!-- Trash (Files app), bottom right. If the Files app is not listed yet, the launcher adds it
          at the first free cell once it is. -->
     <favorite
