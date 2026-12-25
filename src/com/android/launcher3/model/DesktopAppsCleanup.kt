@@ -42,6 +42,15 @@ object DesktopAppsCleanup {
         Utilities.isDesktopFormFactor(context) &&
             (isRestoreFromBackup || !prefs.get(PREF_DESKTOP_APPS_CLEARED))
 
+    /**
+     * The default layout is the desktop we want (Store, Browser, Files... at the top left), so the
+     * cleanup of earlier builds' apps must not run over the load that has just created it.
+     */
+    @JvmStatic
+    fun skipForDefaultLayout(prefs: LauncherPrefs) {
+        prefs.put(PREF_DESKTOP_APPS_CLEARED, true)
+    }
+
     /** Takes the desktop's app icons out of [loadedItems] and of the database. */
     @JvmStatic
     fun apply(loadedItems: IntSparseArrayMap<ItemInfo>, writer: IModelWriter, prefs: LauncherPrefs) {
