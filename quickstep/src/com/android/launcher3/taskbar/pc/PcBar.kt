@@ -61,6 +61,8 @@ import com.android.quickstep.util.SingleTask
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -361,6 +363,12 @@ class PcBar(
      */
     fun isWithinBar(x: Float): Boolean =
         !mode.isDock || dockRight <= dockLeft || x in dockLeft..dockRight
+
+    /** The dock's left and right edges in the taskbar view, or null in any other layout. */
+    val dockSpan: IntRange?
+        get() =
+            if (!mode.isDock || dockRight <= dockLeft) null
+            else floor(dockLeft).toInt()..ceil(dockRight).toInt()
 
     private var taskbarView: View? = null
     private var navContainer: View? = null
@@ -1252,10 +1260,23 @@ class PcBar(
         fun barRevealedKey(displayId: Int): String = keyOfDisplay(BAR_REVEALED, displayId)
 
         /**
-         * Settings.System, written by SystemUI's status window of the single bar when the pointer
-         * leaves it upwards: the time of that exit, so each one is a change.
+         * Settings.System, read by SystemUI: 1 while a window fills the screen of the taskbar's
+         * display. The auto hidden top bar hides only then, as the taskbar does (SystemUI's
+         * PcBarSettings.WINDOW_FILLS_SCREEN keeps the same name).
+         */
+        const val WINDOW_FILLS_SCREEN = "pc_window_fills_screen"
+
+        @JvmStatic
+        fun windowFillsScreenKey(displayId: Int): String =
+            keyOfDisplay(WINDOW_FILLS_SCREEN, displayId)
+
+        /**
+         * Settings.System, written by SystemUI's status window of the single bar:
+         * [STATUS_EXIT_POINTER_ON] while the pointer is over it, else the time the pointer left it,
+         * so each exit is a change.
          */
         const val STATUS_EXIT = "pc_bar_status_exit"
+        const val STATUS_EXIT_POINTER_ON = 0L
 
         @JvmStatic
         fun statusExitKey(displayId: Int): String = keyOfDisplay(STATUS_EXIT, displayId)

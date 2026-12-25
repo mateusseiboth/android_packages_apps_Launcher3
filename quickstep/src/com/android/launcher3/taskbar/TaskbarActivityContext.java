@@ -329,19 +329,29 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final boolean mIsSingleBar;
     private final boolean mIsAutoHide;
     private boolean mAutoHideRevealed;
+    // Auto hide hides the bar only while a window fills the screen.
+    private boolean mHasMaximizedWindow;
+    // What SystemUI was last told (PcBar.windowFillsScreenKey), null before the first time.
+    @Nullable private Boolean mReportedMaximizedWindow;
+    private boolean mIsPointerOnBar;
+    // The pointer is over SystemUI's status window, the end of the single bar.
+    private boolean mIsPointerOnStatusWindow;
     // On the taskbar's own thread (getUiExecutor, TASKBAR_UI_THREAD when that flag is on): hiding the bar from the
     // main thread touched its window from the wrong thread and crashed the launcher (#229).
     private final Handler mAutoHideHandler = getUiExecutor().getHandler();
     private final Runnable mAutoHideRunnable = () -> setAutoHideRevealed(false);
+    // Null without auto hide. The single bar's end is SystemUI's status window, which slides along
+    // (StatusBarAutoHideSlide) when barRevealedKey changes.
+    @Nullable private TaskbarAutoHideSlide mAutoHideSlide;
     /**
      * The single bar's status window is SystemUI's and covers the bar's end: a pointer that moves
-     * onto it leaves this window on the bar's rows, which keeps the bar shown, and its exit from
-     * there is seen only by SystemUI, which reports it (#313).
+     * onto it leaves this window but not the bar. Only SystemUI sees it there, and reports when it
+     * comes and goes (#313).
      */
     private final ContentObserver mStatusExitObserver = new ContentObserver(mAutoHideHandler) {
         @Override
         public void onChange(boolean selfChange) {
-            onStatusWindowExit();
+            onStatusWindowHover();
         }
     };
     private final boolean mIsClassicBar;
@@ -464,6 +474,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         boolean isTransientTaskbar = isTransientTaskbar();
         int taskbarLayout = isTransientTaskbar ? R.layout.transient_taskbar : R.layout.taskbar;
         mDragLayer = (TaskbarDragLayer) mLayoutInflater.inflate(taskbarLayout, null, false);
+        if (mIsAutoHide) {
+            mAutoHideSlide = new TaskbarAutoHideSlide(mDragLayer,
+                    () -> setTaskbarWindowSize(mLastRequestedNonFullscreenSize));
+        }
         TaskbarView taskbarView = mDragLayer.findViewById(R.id.taskbar_view);
         TaskbarScrimView taskbarScrimView = mDragLayer.findViewById(R.id.taskbar_scrim);
         NearestTouchFrame navButtonsView = mDragLayer.findViewById(R.id.navbuttons_view);
@@ -1391,6 +1405,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         super.onDestroy();
         getContentResolver().unregisterContentObserver(mStatusExitObserver);
         mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+        if (mAutoHideSlide != null) {
+            mAutoHideSlide.reset();
+        }
         if (mPcBar != null) {
             mPcBar.onDestroy();
         }
@@ -1745,6 +1762,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         }
         boolean isFullscreenRequest = size == MATCH_PARENT;
         if (size == MATCH_PARENT) {
+            if (mAutoHideSlide != null) {
+                // What asks for the whole screen (a popup, a drag) draws in the bar's window too.
+                mAutoHideSlide.reset();
+            }
             size = mDeviceProfile.getDeviceProperties().getHeightPx();
         } else {
             mLastRequestedNonFullscreenSize = size;
@@ -2689,38 +2710,84 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      * unless something of the taskbar is open.
      */
     private int getAutoHideWindowSize(int size) {
-        if (!mIsAutoHide || mAutoHideRevealed) {
+        if (!mIsAutoHide || mAutoHideRevealed
+                || (mAutoHideSlide != null && mAutoHideSlide.isHiding())) {
             return size;
         }
         return Math.max(2, Math.round(AUTOHIDE_EDGE_DP * getResources().getDisplayMetrics().density));
+    }
+
+    /**
+     * The open windows changed, {@code hasMaximizedWindow} being whether one of them fills the
+     * screen. Without one an auto hidden bar stays shown: it covers nothing. SystemUI's top bar has
+     * its own auto hide and follows the same test, so it is told with or without the taskbar's.
+     */
+    void onMaximizedWindowChanged(boolean hasMaximizedWindow) {
+        if (mIsDestroyed) {
+            return;
+        }
+        if (mReportedMaximizedWindow == null || mReportedMaximizedWindow != hasMaximizedWindow) {
+            mReportedMaximizedWindow = hasMaximizedWindow;
+            Settings.System.putInt(getContentResolver(),
+                    PcBar.windowFillsScreenKey(getDisplayId()), hasMaximizedWindow ? 1 : 0);
+        }
+        if (!mIsAutoHide) {
+            return;
+        }
+        boolean hadMaximizedWindow = mHasMaximizedWindow;
+        mHasMaximizedWindow = hasMaximizedWindow;
+        if (!hasMaximizedWindow) {
+            mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+            setAutoHideRevealed(true);
+        } else if (!hadMaximizedWindow && !mIsPointerOnBar) {
+            // With the pointer on the bar, it hides once the pointer leaves.
+            mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+            mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_HOVER_DELAY_MS);
+        }
     }
 
     private void setAutoHideRevealed(boolean revealed) {
         if (!mIsAutoHide || mIsDestroyed || revealed == mAutoHideRevealed) {
             return;
         }
+        if (!revealed && (!mHasMaximizedWindow || mIsPointerOnStatusWindow)) {
+            return;
+        }
         if (!revealed && (isTaskbarWindowFullscreen()
-                || mControllers.taskbarAutohideSuspendController.isSuspended()
+                || mControllers.taskbarAutohideSuspendController.isSuspendedForAutoHide()
                 || mControllers.bubbleControllers
                         .map(c -> c.bubbleBarViewController.isExpanded()).orElse(false))) {
-            // A popup, a drag, the app list or a bubble is open: ask again later.
+            // A popup, a drag, the app list or a bubble is open: ask again soon, so the bar hides
+            // shortly after it closes.
             mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
-            mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_TOUCH_DELAY_MS);
+            mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_HOVER_DELAY_MS);
             return;
         }
         mAutoHideRevealed = revealed;
         Settings.System.putInt(getContentResolver(), PcBar.barRevealedKey(getDisplayId()),
                 revealed ? 1 : 0);
+        if (mAutoHideSlide != null) {
+            int distance = mControllers.taskbarStashController.getTouchableHeight();
+            if (revealed) {
+                mAutoHideSlide.show(distance);
+            } else {
+                mAutoHideSlide.hide(distance);
+            }
+        }
         setTaskbarWindowSize(mLastRequestedNonFullscreenSize);
     }
 
-    /** The pointer left the single bar's status window upwards: the bar hides as on its own exit. */
-    private void onStatusWindowExit() {
-        if (!mAutoHideRevealed) {
-            return;
+    /** The pointer came onto the single bar's status window, which is the bar too, or left it. */
+    private void onStatusWindowHover() {
+        mIsPointerOnStatusWindow = Settings.System.getLong(getContentResolver(),
+                PcBar.statusExitKey(getDisplayId()), -1) == PcBar.STATUS_EXIT_POINTER_ON;
+        if (mIsPointerOnStatusWindow) {
+            mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+        } else if (mAutoHideRevealed && !mIsPointerOnBar) {
+            // Not when it went to the taskbar's window: that one waits for its own exit.
+            mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
+            mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_HOVER_DELAY_MS);
         }
-        mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
-        mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_HOVER_DELAY_MS);
     }
 
     /** Whether the pointer is over the bubble bar, which sits above a PC's bar. */
@@ -2737,6 +2804,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         if (!mIsAutoHide) {
             return;
         }
+        mIsPointerOnBar = ev.getActionMasked() != MotionEvent.ACTION_HOVER_EXIT
+                && (mPcBar == null
+                        || mPcBar.isOverBar(ev.getX(), ev.getY(), mDragLayer.getHeight()));
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_HOVER_ENTER:
             case MotionEvent.ACTION_HOVER_MOVE:
@@ -2755,31 +2825,15 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                 setAutoHideRevealed(true);
                 break;
             case MotionEvent.ACTION_HOVER_EXIT:
-                if (isExitOnBarRows(ev)) {
-                    break;
-                }
+                // Every exit leaves the bar: one can carry the last position inside it, so the
+                // position does not tell. A button pressed on the bar starts its own wait, and the
+                // single bar's status window tells when the pointer went there.
                 mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
                 mAutoHideHandler.postDelayed(mAutoHideRunnable, AUTOHIDE_HOVER_DELAY_MS);
                 break;
             default:
                 break;
         }
-    }
-
-    /**
-     * Whether a hover exit of the taskbar window happened on the bar's own rows, the strip at the
-     * window's bottom that takes the pointer: a mouse button pressed on the bar, or the pointer
-     * moving onto SystemUI's status window, which covers the end of the single bar. Neither leaves
-     * the bar. The window is taller than that strip (room for tooltips, and fullscreen while a
-     * window preview is open), and only the strip takes the pointer: leaving the bar for the apps
-     * gives an exit inside the window but above the strip, which once was ignored and left the bar
-     * shown until the pointer came back (#313).
-     */
-    private boolean isExitOnBarRows(MotionEvent ev) {
-        int height = mDragLayer.getHeight();
-        int barTop = height - mControllers.taskbarStashController.getTouchableHeight();
-        return ev.getY() >= barTop && ev.getY() < height
-                && ev.getX() >= 0 && ev.getX() < mDragLayer.getWidth();
     }
 
     /** Touch events of the taskbar window, from {@link TaskbarDragLayer}. */
