@@ -121,6 +121,9 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
         mHoverPreviewView = new HoverPreviewView(arrowContextWrapper);
         mHoverPreviewView.setOnHoverListener(this::onPreviewHover);
         mHoverPreviewView.setAlpha(0);
+        // Other things close the card too (closing every floating view when an app opens or
+        // closes): it must give the screen back whoever closes it.
+        mHoverPreviewView.setOnClosedCallback(this::releaseHoverPreviewWindow);
         AnimatorSet previewOpenAnimator = new AnimatorSet();
         previewOpenAnimator.play(ObjectAnimator.ofFloat(mHoverPreviewView, ALPHA, 0f, 1f));
         previewOpenAnimator.setDuration(HOVER_TOOL_TIP_REVEAL_DURATION);
@@ -184,15 +187,20 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
         mContainer.removeCallbacks(mClosePreviewRunnable);
     }
 
-    private void closeHoverPreview() {
-        cancelPreviewClose();
-        mHoverPreviewView.close(/* animate= */ false);
+    /** The taskbar window no longer needs to be fullscreen for the preview. */
+    private void releaseHoverPreviewWindow() {
         mActivity.getControllers().taskbarInsetsController.setHoverPreviewView(null);
         mActivity.setTaskbarWindowFullscreen(false, TASKBAR_WINDOW_HOVER_PREVIEW);
-        mActivity.setAutohideSuspendFlag(FLAG_AUTOHIDE_SUSPEND_HOVERING_ICONS, false);
         if (sPreviewOwner == this) {
             sPreviewOwner = null;
         }
+    }
+
+    private void closeHoverPreview() {
+        cancelPreviewClose();
+        mHoverPreviewView.close(/* animate= */ false);
+        releaseHoverPreviewWindow();
+        mActivity.setAutohideSuspendFlag(FLAG_AUTOHIDE_SUSPEND_HOVERING_ICONS, false);
     }
 
     private void maybeRevealHoverToolTip() {

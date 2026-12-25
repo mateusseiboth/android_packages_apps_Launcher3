@@ -1681,6 +1681,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
      */
     public void setTaskbarWindowFullscreen(boolean fullscreen, int flags) {
         boolean wasFullscreen = isTaskbarWindowFullscreen();
+        boolean wasOnlyHoverPreview = isTaskbarWindowFullscreenOnlyForHoverPreview();
         if (fullscreen) {
             mTaskbarFullscreenFlags |= flags;
         } else {
@@ -1688,6 +1689,13 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         }
         boolean newIsFullscreen = mTaskbarFullscreenFlags != 0;
         if (wasFullscreen == newIsFullscreen) {
+            if (wasOnlyHoverPreview != isTaskbarWindowFullscreenOnlyForHoverPreview()) {
+                // The window size stays, but what the window takes changes (all of the screen vs.
+                // the bar and the preview): without this the old touchable region stays, and a
+                // full screen one keeps every click from the apps.
+                mControllers.runAfterInit(mControllers.taskbarInsetsController
+                        ::onTaskbarOrBubblebarWindowHeightOrInsetsChanged);
+            }
             return;
         }
         setTaskbarWindowFullscreenInternal(newIsFullscreen);
