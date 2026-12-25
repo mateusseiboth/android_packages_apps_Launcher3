@@ -472,6 +472,7 @@ public class LoaderTask implements Runnable {
         Log.d(TAG, "loadWorkspace: loading default favorites if necessary");
         if (dbController.loadDefaultFavoritesIfNecessary()) {
             mPrefs.put(PREF_MIGRATION_PENDING, true);
+            DesktopAppsCleanup.skipForDefaultLayout(mPrefs);
         }
 
         synchronized (mBgDataModel) {
