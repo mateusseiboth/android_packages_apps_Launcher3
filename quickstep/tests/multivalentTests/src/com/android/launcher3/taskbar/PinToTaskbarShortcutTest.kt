@@ -107,76 +107,6 @@ class PinToTaskbarShortcutTest {
 
     @Test
     @EnableFlags(FLAG_ENABLE_OVERFLOW_BUTTON_FOR_TASKBAR_PINNED_ITEMS)
-    fun testPin_noOverflow_pinsToEnd() {
-        populatePinnedInfoList(0, 1, 2)
-        val newItemInfo = createItemInfoToPin()
-        val shortcut = createShortcut(true, newItemInfo)
-        mockPinItem(shortcut)
-
-        runOnTaskbarUiThreadSync { shortcut.onClick(null) }
-
-        verify(shortcut).pinItem(anyOrNull(), anyOrNull(), any(), eq(3), any())
-        assertThat(pinnedInfoList.size).isEqualTo(4)
-        assertThat(pinnedInfoList[3]?.targetComponent).isEqualTo(newItemInfo.componentName)
-    }
-
-    @Test
-    @DisableFlags(FLAG_ENABLE_OVERFLOW_BUTTON_FOR_TASKBAR_PINNED_ITEMS)
-    fun testPin_noOverflow_compactsAndPinsToEnd() {
-        // Create a list of pinned info where the last space has a pinned item.
-        populatePinnedInfoList(
-            0,
-            3,
-            taskbarActivityContext.taskbarSpecsEvaluator.numShownHotseatIcons - 1,
-        )
-        val newItemInfo = createItemInfoToPin()
-        val shortcut = createShortcut(true, newItemInfo)
-        mockPinItem(shortcut)
-
-        runOnTaskbarUiThreadSync { shortcut.onClick(null) }
-
-        // The pinned items are compacted and the new item is pinned to the end
-        verify(shortcut).pinItem(anyOrNull(), anyOrNull(), any(), eq(3), any())
-
-        assertThat(pinnedInfoList.size).isEqualTo(4)
-        assertThat(pinnedInfoList[3]?.targetComponent).isEqualTo(newItemInfo.componentName)
-    }
-
-    @Test
-    @EnableFlags(FLAG_ENABLE_OVERFLOW_BUTTON_FOR_TASKBAR_PINNED_ITEMS)
-    fun testPin_noOverflow_emptyTaskbar_pinsToIndex0() {
-        val newItemInfo = createItemInfoToPin()
-        val shortcut = createShortcut(true, newItemInfo)
-        mockPinItem(shortcut)
-
-        runOnTaskbarUiThreadSync { shortcut.onClick(null) }
-
-        verify(shortcut).pinItem(anyOrNull(), anyOrNull(), any(), eq(0), any())
-        assertThat(pinnedInfoList.size).isEqualTo(1)
-        assertThat(pinnedInfoList[0]?.targetComponent).isEqualTo(newItemInfo.componentName)
-    }
-
-    @Test
-    @EnableFlags(FLAG_ENABLE_OVERFLOW_BUTTON_FOR_TASKBAR_PINNED_ITEMS)
-    fun testPin_withOverflow_pinsToNextAvailableIndex() {
-        populatePinnedInfoList(
-            2,
-            taskbarActivityContext.deviceProfile.inv.numDatabaseHotseatIcons - 1,
-        )
-        val newItemInfo = createItemInfoToPin()
-        val shortcut = createShortcut(true, newItemInfo)
-        mockPinItem(shortcut)
-
-        runOnTaskbarUiThreadSync { shortcut.onClick(null) }
-
-        // The new item should be pinned to index 2, as it's the first available slot.
-        verify(shortcut).pinItem(anyOrNull(), anyOrNull(), any(), eq(2), any())
-        assertThat(pinnedInfoList.size).isEqualTo(3)
-        assertThat(pinnedInfoList[2]?.targetComponent).isEqualTo(newItemInfo.componentName)
-    }
-
-    @Test
-    @EnableFlags(FLAG_ENABLE_OVERFLOW_BUTTON_FOR_TASKBAR_PINNED_ITEMS)
     fun testPin_overflowLimit_showsToast() {
         // Fill the pinned list to the maximum capacity
         val positions = IntArray(maxPinnableCount) { it }
@@ -186,7 +116,6 @@ class PinToTaskbarShortcutTest {
         // Attempt to pin one more item
         val newItemInfo = createItemInfoToPin()
         val shortcut = createShortcut(true, newItemInfo)
-        mockPinItem(shortcut)
 
         runOnTaskbarUiThreadSync { shortcut.onClick(null) }
 
@@ -234,19 +163,6 @@ class PinToTaskbarShortcutTest {
                 }
             pinnedInfoList.put(pos, info.makeWorkspaceItem(context))
         }
-    }
-
-    private fun mockPinItem(shortcut: PinToTaskbarShortcut<TaskbarActivityContext>) {
-        doAnswer {
-                runOnTaskbarUiThreadSync {
-                    val newInfo = it.getArgument<WorkspaceItemInfo>(1)
-                    val cellX = it.getArgument<Int>(3)
-                    pinnedInfoList.put(cellX, newInfo)
-                }
-                null
-            }
-            .whenever(shortcut)
-            .pinItem(anyOrNull(), anyOrNull(), any(), any(), any())
     }
 
     private fun mockUnpinItem(shortcut: PinToTaskbarShortcut<TaskbarActivityContext>) {

@@ -31,6 +31,7 @@ import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherModel
 import com.android.launcher3.LauncherPrefs
+import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_HOTSEAT
 import com.android.launcher3.LauncherSettings.Favorites.DESKTOP_ICON_FLAG
@@ -394,7 +395,7 @@ constructor(
             // get skipped
             ShortcutKey.fromItemInfo(info)
         }
-        if (checkItemPlacement(info)) {
+        if (checkItemPlacement(info) || relocateHotseatItem(info, loadedItems)) {
             logger?.addLog(
                 Log.DEBUG,
                 TAG,
@@ -411,8 +412,62 @@ constructor(
                 findOrMakeFolder(info.container, loadedItems).add(info)
             }
             restoreEventLogger?.logSingleFavoritesItemRestored(info.itemType)
+        } else if (isHotseatPinWithoutRank(info, loadedItems)) {
+            // No free rank: the pin stays saved, so it comes back when a rank is freed.
+            Log.w(TAG, "No free hotseat rank for $info, keeping its row without showing it")
         } else if (info.id != ItemInfo.NO_ID) {
             markDeleted("Item position overlap", RestoreError.OVERLAPPING_ITEM)
+        }
+    }
+
+    /**
+     * A pin that lost its rank (another row took the same one, or the rank is past the end) goes to
+     * the first free rank and the row is saved there, so the app stays pinned. A row for an app
+     * that is already pinned is a real duplicate and is left to be removed. Without a free rank the
+     * row is kept as it is (see [checkAndAddItem]).
+     */
+    private fun relocateHotseatItem(
+        info: ItemInfo,
+        loadedItems: IntSparseArrayMap<ItemInfo>,
+    ): Boolean {
+        if (info.container != CONTAINER_HOTSEAT || info.id == ItemInfo.NO_ID) return false
+        if (isAlreadyPinned(info, loadedItems)) return false
+
+        val occupancy =
+            occupied[CONTAINER_HOTSEAT]
+                ?: GridOccupancy(idp.numDatabaseHotseatIcons, 1).also {
+                    occupied.put(CONTAINER_HOTSEAT, it)
+                }
+        val freeRank =
+            (0 until idp.numDatabaseHotseatIcons).firstOrNull { !occupancy.cells[it][0] }
+                ?: return false
+
+        Log.w(TAG, "Moving hotseat item $info from rank ${info.screenId} to free rank $freeRank")
+        occupancy.cells[freeRank][0] = true
+        info.screenId = freeRank
+        info.cellX = freeRank
+        info.cellY = 0
+        updater()
+            .put(Favorites.SCREEN, info.screenId)
+            .put(Favorites.CELLX, info.cellX)
+            .put(Favorites.CELLY, info.cellY)
+            .commit()
+        return true
+    }
+
+    private fun isHotseatPinWithoutRank(
+        info: ItemInfo,
+        loadedItems: IntSparseArrayMap<ItemInfo>,
+    ): Boolean =
+        info.container == CONTAINER_HOTSEAT &&
+            info.id != ItemInfo.NO_ID &&
+            !isAlreadyPinned(info, loadedItems)
+
+    private fun isAlreadyPinned(info: ItemInfo, loadedItems: IntSparseArrayMap<ItemInfo>): Boolean {
+        val key = info.componentKey ?: return false
+        return (0 until loadedItems.size()).any {
+            val loaded = loadedItems.valueAt(it)
+            loaded.container == CONTAINER_HOTSEAT && loaded.componentKey == key
         }
     }
 

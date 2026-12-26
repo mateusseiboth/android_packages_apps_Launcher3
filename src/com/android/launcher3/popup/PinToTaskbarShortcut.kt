@@ -33,6 +33,7 @@ import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.R
 import com.android.launcher3.model.BgDataModel
 import com.android.launcher3.model.IModelWriter
+import com.android.launcher3.model.TransactionContext
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.popup.SystemShortcut.Factory
@@ -107,30 +108,12 @@ constructor(
                 else -> return
             }
 
-        // Reorder the taskbar only if we can't find a space that is to the right of all other
-        // items.
-        if (pinnedInfoList[maxPinnableItems - 1] != null) {
-            compactTaskbarItems(writer)
-        }
-
-        // Find the first available space that has larger index than all other items.
-        var targetIdx = -1
-        for (i in maxPinnableItems - 1 downTo 0) {
-            if (pinnedInfoList[i] == null) {
-                targetIdx = i
-            } else {
-                break
-            }
-        }
-
-        if (targetIdx == -1) {
-            Log.e(TAG, "No valid space for $mItemInfo to pin to Taskbar")
-            return
-        }
-
-        val (cellX, cellY) = getCellCoordinates(targetIdx)
-
-        pinItem(writer, newInfo, targetIdx, cellX, cellY)
+        // The rank is chosen inside the model's transaction, from the model's own items, and not
+        // from the UI's copy of the taskbar: that copy can be older than a pin or a move that is
+        // still on its way to the database, and two pins would end up with the same rank.
+        val deviceProfile = requireNotNull(mTarget).deviceProfile
+        val dataModel = LauncherAppState.getInstance(mOriginalView.context).model.dataModel
+        pinItem(writer, dataModel, newInfo) { rank -> getCellCoordinates(deviceProfile, rank) }
         onClickCleanUp(v)
     }
 
@@ -165,62 +148,75 @@ constructor(
         )
     }
 
-    /**
-     * Moves all the taskbar items to the front so that spaces that don't have a pinned item will be
-     * at the end of the taskbar. This can ensure that the newly pinned app will be appended to the
-     * end of the taskbar.
-     */
-    private fun compactTaskbarItems(writer: IModelWriter) {
-        if (!isPin || pinnedInfoList.isEmpty()) return
-
-        // Collect existing non-null items in their current order (based on SparseArray keys)
-        val nonNullItems = List(maxPinnableItems) { i -> pinnedInfoList[i] }.filterNotNull()
-
-        // Update database for moved items
-        for ((newScreenId, itemToUpdate) in nonNullItems.withIndex()) {
-            // Calculate new cellX, cellY based on newScreenId
-            val (newCellX, newCellY) = getCellCoordinates(newScreenId)
-            if (
-                itemToUpdate.screenId != newScreenId ||
-                    itemToUpdate.cellX != newCellX ||
-                    itemToUpdate.cellY != newCellY
-            ) {
-                itemToUpdate.screenId = newScreenId
-                itemToUpdate.cellX = newCellX
-                itemToUpdate.cellY = newCellY
-                // container remains CONTAINER_HOTSEAT
-                writer.updateItemInDatabase(itemToUpdate)
-            }
-        }
-
-        // Update the mPinnedInfoList in memory to reflect the new state
-        pinnedInfoList.clear()
-        for ((i, nonNullItem) in nonNullItems.withIndex()) {
-            pinnedInfoList[i] = nonNullItem
-        }
-    }
+    /* Functions that are non-companion to be easier to spy in tests. */
 
     /** This should be the same as how Hotseat calculates cellX and cellY from a rank. */
-    private fun getCellCoordinates(targetIdx: Int): Pair<Int, Int> {
-        val dp: DeviceProfile = requireNotNull(mTarget).deviceProfile
-        val cellX = if (dp.isVerticalBarLayout) 0 else targetIdx
-        val cellY =
-            if (dp.isVerticalBarLayout) (dp.hotseatProfile.numShownIcons - (targetIdx + 1)) else 0
+    private fun getCellCoordinates(dp: DeviceProfile, rank: Int): Pair<Int, Int> {
+        val cellX = if (dp.isVerticalBarLayout) 0 else rank
+        val cellY = if (dp.isVerticalBarLayout) (dp.hotseatProfile.numShownIcons - (rank + 1)) else 0
 
         return Pair(cellX, cellY)
     }
 
-    /* Functions that are non-companion to be easier to spy in tests. */
-
+    /**
+     * Adds [info] at the first rank after the last pinned app. When that rank is past the end, or
+     * two pinned apps share a rank, the pinned apps are first moved to ranks 0..n-1. Runs on the
+     * model's thread, in one transaction, so the ranks it reads are the saved ones.
+     */
     @VisibleForTesting
     fun pinItem(
         writer: IModelWriter,
+        dataModel: BgDataModel,
         info: WorkspaceItemInfo,
-        screenId: Int,
-        cellX: Int,
-        cellY: Int,
+        cellsOf: (Int) -> Pair<Int, Int>,
     ) {
-        writer.addOrMoveItemInDatabase(info, Favorites.CONTAINER_HOTSEAT, screenId, cellX, cellY)
+        val maxPinnable = maxPinnableItems
+        writer.scheduleTransaction<Unit> { transaction ->
+            val pinned =
+                synchronized(dataModel) {
+                    dataModel.itemsIdMap
+                        .filter { it.container == Favorites.CONTAINER_HOTSEAT }
+                        .sortedBy { it.screenId }
+                }
+            val key = info.componentKey
+            if (key != null && pinned.any { it.componentKey == key }) return@scheduleTransaction
+            if (pinned.size >= maxPinnable) {
+                Log.e(TAG, "No valid space for $info to pin to Taskbar")
+                return@scheduleTransaction
+            }
+
+            val hasSharedRank = pinned.zipWithNext().any { (a, b) -> a.screenId == b.screenId }
+            val lastRank = pinned.lastOrNull()?.screenId ?: -1
+            val rank =
+                if (hasSharedRank || lastRank + 1 >= maxPinnable) {
+                    compactPinned(transaction, pinned, cellsOf)
+                    pinned.size
+                } else {
+                    lastRank + 1
+                }
+
+            val (cellX, cellY) = cellsOf(rank)
+            info.container = Favorites.CONTAINER_HOTSEAT
+            info.screenId = rank
+            info.cellX = cellX
+            info.cellY = cellY
+            transaction.addItemToDatabase(info)
+        }
+    }
+
+    private fun compactPinned(
+        transaction: TransactionContext,
+        pinned: List<ItemInfo>,
+        cellsOf: (Int) -> Pair<Int, Int>,
+    ) {
+        for ((rank, item) in pinned.withIndex()) {
+            val (cellX, cellY) = cellsOf(rank)
+            if (item.screenId == rank && item.cellX == cellX && item.cellY == cellY) continue
+            item.screenId = rank
+            item.cellX = cellX
+            item.cellY = cellY
+            transaction.updateItemInDatabase(item)
+        }
     }
 
     @VisibleForTesting

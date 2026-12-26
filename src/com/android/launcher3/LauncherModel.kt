@@ -73,7 +73,7 @@ constructor(
     lifecycle: DaggerSingletonTracker,
     val modelDelegate: ModelDelegate,
     private val mBgAllAppsList: AllAppsList,
-    private val mBgDataModel: BgDataModel,
+    val dataModel: BgDataModel,
     private val loaderFactory: LoaderTaskFactory,
     private val binderFactory: BaseLauncherBinderFactory,
     val modelDbController: ModelDbController,
@@ -117,7 +117,7 @@ constructor(
             initializer.initialize(this)
         }
         lifecycle.addCloseable { destroy() }
-        modelDelegate.init(this, mBgAllAppsList, mBgDataModel)
+        modelDelegate.init(this, mBgAllAppsList, dataModel)
         lifecycle.addCloseable(dumpManager.register(this))
     }
 
@@ -156,7 +156,7 @@ constructor(
     /** Rebinds all existing callbacks with already loaded model */
     fun rebindCallbacks(reason: String) {
         if (useModelRepositoryBinding() && isActive()) {
-            MODEL_EXECUTOR.execute { mBgDataModel.dispatchRebind(reason) }
+            MODEL_EXECUTOR.execute { dataModel.dispatchRebind(reason) }
         } else {
             if (synchronized(mCallbacksList) { mCallbacksList.isNotEmpty() }) {
                 startLoader(reason)
@@ -335,7 +335,7 @@ constructor(
                 // Loader has not yet run.
                 return@execute
             }
-            task.execute(taskControllerProvider.get(), mBgDataModel, mBgAllAppsList)
+            task.execute(taskControllerProvider.get(), dataModel, mBgAllAppsList)
         }
     }
 
