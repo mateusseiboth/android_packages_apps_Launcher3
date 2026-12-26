@@ -155,6 +155,16 @@ class PerDisplayTaskbarResource(
                     )
                     debugMsg("onConfigurationChanged: $newConfig")
 
+                    // A keyboard or mouse plugged in, unplugged or hidden from apps changes
+                    // nothing the taskbar draws. Recreating it would close the app list and open
+                    // it again in a new window, a flicker while it repeats (#606).
+                    val fullDiff = oldConfig.diff(newConfig)
+                    if (fullDiff != 0 && (fullDiff and INPUT_DEVICE_CONFIG_CHANGES.inv()) == 0) {
+                        debugMsg("onConfigurationChanged: input devices only, taskbar kept")
+                        oldConfig = Configuration(newConfig)
+                        return
+                    }
+
                     var configDiff =
                         oldConfig.diff(newConfig) and SKIP_RECREATE_CONFIG_CHANGES.inv()
 
@@ -289,6 +299,12 @@ class PerDisplayTaskbarResource(
                 ActivityInfo.CONFIG_SCREEN_SIZE or
                 ActivityInfo.CONFIG_SCREEN_LAYOUT or
                 ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE
+
+        /** The configurations that only follow the keyboards and pointing devices attached. */
+        private const val INPUT_DEVICE_CONFIG_CHANGES =
+            ActivityInfo.CONFIG_KEYBOARD or
+                ActivityInfo.CONFIG_KEYBOARD_HIDDEN or
+                ActivityInfo.CONFIG_NAVIGATION
 
         private const val RELEVANT_DISPLAY_CHANGES =
             LauncherDisplayInfo.CHANGE_DENSITY or
