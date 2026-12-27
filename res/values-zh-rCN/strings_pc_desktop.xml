@@ -101,4 +101,5 @@
     <string name="pc_bar_menu_settings">任务栏设置</string>
     <!-- Right click menu of the taskbar: opens the task manager. [CHAR LIMIT=40] -->
     <string name="pc_bar_menu_task_manager">任务管理器</string>
+    <string name="taskbar_hover_preview_close">关闭窗口</string>
 </resources>

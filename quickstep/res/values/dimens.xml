@@ -482,6 +482,8 @@
     <dimen name="taskbar_hover_preview_padding">8dp</dimen>
     <dimen name="taskbar_hover_preview_spacing">8dp</dimen>
     <dimen name="taskbar_hover_preview_corner_radius">8dp</dimen>
+    <dimen name="taskbar_hover_preview_close_size">32dp</dimen>
+    <dimen name="taskbar_hover_preview_close_padding">6dp</dimen>
     <dimen name="persistent_taskbar_icon_size">44dp</dimen>
     <dimen name="transient_taskbar_icon_size">57dp</dimen>
 

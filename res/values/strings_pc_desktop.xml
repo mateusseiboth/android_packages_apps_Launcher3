@@ -101,4 +101,6 @@
     <string name="pc_bar_menu_settings">Taskbar settings</string>
     <!-- Right click menu of the taskbar: opens the task manager. [CHAR LIMIT=40] -->
     <string name="pc_bar_menu_task_manager">Task Manager</string>
+    <!-- Close button on a window of the taskbar hover preview. [CHAR LIMIT=30] -->
+    <string name="taskbar_hover_preview_close">Close window</string>
 </resources>

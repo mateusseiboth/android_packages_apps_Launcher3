@@ -1,30 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One window of the taskbar hover preview: its title above its thumbnail. -->
-<LinearLayout
+<!-- One window of the taskbar hover preview: its title above its thumbnail, with a close button
+     on the top right corner. -->
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
     android:clickable="true"
     android:focusable="true"
     android:padding="@dimen/taskbar_hover_preview_spacing"
     android:background="@drawable/taskbar_hover_preview_item_background">
 
-    <TextView
-        android:id="@+id/title"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/taskbar_hover_preview_spacing"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:singleLine="true"
-        android:textColor="?attr/arrowTipTextColor"
-        android:textSize="@dimen/arrow_toast_text_size"/>
+        android:orientation="vertical">
 
-    <ImageView
-        android:id="@+id/thumbnail"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:scaleType="fitCenter"/>
-</LinearLayout>
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/taskbar_hover_preview_spacing"
+            android:layout_marginEnd="@dimen/taskbar_hover_preview_close_size"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="?attr/arrowTipTextColor"
+            android:textSize="@dimen/arrow_toast_text_size"/>
+
+        <ImageView
+            android:id="@+id/thumbnail"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:scaleType="fitCenter"/>
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/close"
+        android:layout_width="@dimen/taskbar_hover_preview_close_size"
+        android:layout_height="@dimen/taskbar_hover_preview_close_size"
+        android:layout_gravity="top|end"
+        android:padding="@dimen/taskbar_hover_preview_close_padding"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_close_work_edu"
+        android:background="@drawable/taskbar_hover_preview_close_background"
+        android:contentDescription="@string/taskbar_hover_preview_close"/>
+</FrameLayout>

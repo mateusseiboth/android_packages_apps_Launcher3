@@ -366,6 +366,8 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         view.setOnHoverListener(this::onPreviewHover);
         view.setOnClickListener(v -> onPreviewItemClicked(item.taskId));
+        view.findViewById(R.id.close).setOnClickListener(
+                v -> onPreviewItemClosed(view, item.taskId));
         return view;
     }
 
@@ -374,6 +376,17 @@ public class TaskbarHoverToolTipController implements View.OnHoverListener {
         // Blocking Shell call: off the main thread. Also restores the window if it is minimized.
         UI_HELPER_EXECUTOR.execute(() -> SystemUiProxy.INSTANCE.get(mActivity).showDesktopApp(
                 taskId, /* transition= */ null, DesktopTaskToFrontReason.TASKBAR_TAP));
+    }
+
+    private void onPreviewItemClosed(View itemView, int taskId) {
+        // Blocking call: off the main thread.
+        UI_HELPER_EXECUTOR.execute(() -> ActivityManagerWrapper.getInstance().removeTask(taskId));
+        LinearLayout previews = mHoverPreviewView.findViewById(R.id.previews);
+        previews.removeView(itemView);
+        if (previews.getChildCount() == 0) {
+            closeHoverPreview();
+        }
+        // Otherwise the card shrinks on its own and the touchable region follows its bounds.
     }
 
     /** One window of the hovered app. */
