@@ -15,7 +15,9 @@
  */
 package com.android.launcher3.allapps;
 
+import static com.android.launcher3.LauncherPrefs.ALLAPPS_THEMED_ICONS;
 import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PC_LIBRARY_FOLDER;
+import static com.android.launcher3.icons.cache.CacheLookupFlag.DEFAULT_LOOKUP_FLAG;
 import static com.android.launcher3.allapps.BaseAllAppsAdapter.VIEW_TYPE_PC_LIBRARY_HINT;
 
 import android.content.Context;
@@ -53,7 +55,10 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import androidx.recyclerview.widget.RecyclerView;
 import com.android.launcher3.BubbleTextView;
+import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.R;
+import com.android.launcher3.icons.IconCache;
+import com.android.launcher3.icons.cache.CacheLookupFlag;
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.OptionsPopupView;
@@ -436,16 +441,44 @@ public final class PcAppFolders {
         setEditing(from, true);
     }
 
+    /** The folder each preview icon shows now, so a late themed icon redraws only its own. */
+    private static final WeakHashMap<BubbleTextView, FolderItem> sPreviews = new WeakHashMap<>();
+
     static void bind(ViewHolder holder, AdapterItem item) {
         if (!(item instanceof FolderItem)) return;
         FolderItem folder = (FolderItem) item;
         BubbleTextView icon = (BubbleTextView) holder.itemView;
-        Context context = icon.getContext();
         icon.reset();
+        sPreviews.put(icon, folder);
+        applyPreview(icon, folder);
+        requestThemedIcons(icon, folder);
+    }
+
+    private static void applyPreview(BubbleTextView icon, FolderItem folder) {
+        Context context = icon.getContext();
         icon.applyIconAndLabel(new FolderDrawable(context, folder.apps), folder.name,
                 context.getString(R.string.apps_folder_name_format_exact,
                         context.getString(R.string.app_folder_type_name), folder.name,
                         folder.apps.size()));
+    }
+
+    /**
+     * The apps of a folder are not in the list, so none of their icons asked the cache for its
+     * themed version, as the list's icons do when shown (BubbleTextView.verifyHighRes): with themed
+     * icons on, the preview drew the plain icon of every app whose themed one was never loaded
+     * (#606). Asks for those, and redraws the preview when each one comes.
+     */
+    private static void requestThemedIcons(BubbleTextView icon, FolderItem folder) {
+        Context context = icon.getContext();
+        CacheLookupFlag expected =
+                DEFAULT_LOOKUP_FLAG.withThemeIcon(ALLAPPS_THEMED_ICONS.get(context));
+        IconCache cache = LauncherAppState.getInstance(context).getIconCache();
+        for (AppInfo app : folder.apps) {
+            if (!app.getMatchingLookupFlag().isVisuallyLessThan(expected)) continue;
+            cache.updateIconInBackground(icon::post, info -> {
+                if (sPreviews.get(icon) == folder) applyPreview(icon, folder);
+            }, app, expected);
+        }
     }
 
     private static FolderItem itemOf(BaseAllAppsAdapter adapter, View cell) {
