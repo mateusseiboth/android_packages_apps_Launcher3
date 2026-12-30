@@ -303,6 +303,7 @@ class TaskbarRecentAppsController(
     private var themeChangeListener: ThemeChangeListener? = null
 
     fun init(taskbarControllers: TaskbarControllers, previousShownTasks: List<GroupTask>) {
+        TaskbarApp.init(context)
         controllers = taskbarControllers
         if (
             !controllers.taskbarActivityContext.deviceProfile.deviceProperties.taskbarConfiguration

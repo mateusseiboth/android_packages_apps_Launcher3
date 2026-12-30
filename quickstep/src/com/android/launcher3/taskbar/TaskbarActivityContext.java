@@ -2392,7 +2392,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         }
 
         Predicate<GroupTask> predicate = task ->
-                task instanceof SingleTask && task.containsPackage(info.getTargetPackage());
+                task instanceof SingleTask && TaskbarAppKt.containsApp(task, info);
 
         // In case of projected mode, apps should move between connected <--> primary display. In
         // case of 2 connected displays, apps should not move between them.
