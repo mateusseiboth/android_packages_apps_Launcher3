@@ -55,6 +55,10 @@
     <string name="all_apps_library_recent_short">Ostatnie</string>
     <string name="all_apps_library_edit">Edytuj</string>
     <string name="all_apps_library_edit_done">Gotowe</string>
+    <string name="all_apps_library_pin_folder">Przypnij do paska zadań</string>
+    <string name="all_apps_library_pin_folder_full">Na pasku zadań nie ma miejsca na kolejny element</string>
+    <string name="all_apps_library_edit_folders">Edytuj foldery</string>
+    <string name="all_apps_library_add_to_folder">Dodaj do folderu</string>
     <string name="all_apps_library_edit_hint">Przytrzymaj aplikację i upuść ją na inną, aby utworzyć folder</string>
     <string name="all_apps_library_folder_hint">Przeciągnij aplikację, aby ją przesunąć, lub poza folder, aby ją z niego usunąć</string>
     <string name="drawer_default_view_title">Domyślny widok listy aplikacji</string>

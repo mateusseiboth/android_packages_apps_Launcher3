@@ -470,6 +470,11 @@ public final class PcAppLibrary {
         return mode == MODE_ALPHABETICAL || mode == MODE_TILES ? mode : MODE_CARDS;
     }
 
+    /** Switches every list to the alphabetical view, where folders are made, if it is not there. */
+    static void showAlphabetical(View from) {
+        if (mode(from.getContext()) != MODE_ALPHABETICAL) setMode(from, MODE_ALPHABETICAL);
+    }
+
     /** Switches every list to a view. */
     static void setMode(View from, int mode) {
         try {

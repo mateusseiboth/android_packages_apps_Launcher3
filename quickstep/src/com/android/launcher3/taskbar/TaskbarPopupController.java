@@ -159,6 +159,8 @@ public class TaskbarPopupController implements TaskbarControllers.LoggableTaskba
         shortcuts.add(SystemShortcut::createSendToDesktop);
         // Edit the app's icon and name (desktop form factor only, see IconEditActivity).
         shortcuts.add(SystemShortcut::createEditApp);
+        // Put a Start menu app in a folder (desktop form factor only, see PcAppFolders).
+        shortcuts.add(SystemShortcut::createAddToFolder);
 
         if (Flags.enableMultiInstanceMenuTaskbar()
                 && DesktopModeStatus.canEnterDesktopMode(mContext)

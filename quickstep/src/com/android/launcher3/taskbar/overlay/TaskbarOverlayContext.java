@@ -219,6 +219,18 @@ public class TaskbarOverlayContext extends BaseTaskbarContext {
     }
 
     @Override
+    public boolean canPinFolderToTaskbar() {
+        return true;
+    }
+
+    @Override
+    public boolean pinFolderToTaskbar(CharSequence title, java.util.List<
+            com.android.launcher3.model.data.AppInfo> apps) {
+        return mTaskbarContext.getControllers().taskbarViewDragDropController
+                .pinFolder(title, apps);
+    }
+
+    @Override
     public void onDragStart() {
         mDragToBubbleController.ifPresent(c -> {
             setupBubbleBarDropViewContainer();

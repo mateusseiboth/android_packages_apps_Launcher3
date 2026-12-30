@@ -95,6 +95,14 @@
     <string name="all_apps_library_edit">Edit</string>
     <!-- The same button in Edit mode: ends it. [CHAR LIMIT=12] -->
     <string name="all_apps_library_edit_done">Done</string>
+    <!-- Menu of a folder in the app drawer: pins it to the taskbar. [CHAR LIMIT=30] -->
+    <string name="all_apps_library_pin_folder">Pin to taskbar</string>
+    <!-- Message when the taskbar is full. [CHAR LIMIT=80] -->
+    <string name="all_apps_library_pin_folder_full">The taskbar has no room for another item</string>
+    <!-- Menu of a folder in the app drawer: starts Edit mode. [CHAR LIMIT=30] -->
+    <string name="all_apps_library_edit_folders">Edit folders</string>
+    <!-- Menu of an app in the app drawer: starts Edit mode to put it in a folder. [CHAR LIMIT=30] -->
+    <string name="all_apps_library_add_to_folder">Add to folder</string>
     <!-- Line over the apps of the app drawer in Edit mode: how to make a folder. [CHAR LIMIT=80] -->
     <string name="all_apps_library_edit_hint">Hold an app and drop it on another to make a folder</string>
     <!-- Line in a folder opened in Edit mode: how to move an app in it or take it out. [CHAR LIMIT=80] -->

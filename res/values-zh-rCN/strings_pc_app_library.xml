@@ -95,6 +95,10 @@
     <string name="all_apps_library_edit">编辑</string>
     <!-- The same button in Edit mode: ends it. [CHAR LIMIT=12] -->
     <string name="all_apps_library_edit_done">完成</string>
+    <string name="all_apps_library_pin_folder">固定到任务栏</string>
+    <string name="all_apps_library_pin_folder_full">任务栏没有空间再放一个项目</string>
+    <string name="all_apps_library_edit_folders">编辑文件夹</string>
+    <string name="all_apps_library_add_to_folder">添加到文件夹</string>
     <!-- Line over the apps of the app drawer in Edit mode: how to make a folder. [CHAR LIMIT=80] -->
     <string name="all_apps_library_edit_hint">按住一个应用并拖到另一个应用上即可创建文件夹</string>
     <!-- Line in a folder opened in Edit mode: how to take an app out of it. [CHAR LIMIT=80] -->

@@ -95,6 +95,10 @@
     <string name="all_apps_library_edit">Изменить</string>
     <!-- The same button in Edit mode: ends it. [CHAR LIMIT=12] -->
     <string name="all_apps_library_edit_done">Готово</string>
+    <string name="all_apps_library_pin_folder">Закрепить на панели задач</string>
+    <string name="all_apps_library_pin_folder_full">На панели задач нет места для ещё одного элемента</string>
+    <string name="all_apps_library_edit_folders">Изменить папки</string>
+    <string name="all_apps_library_add_to_folder">Добавить в папку</string>
     <!-- Line over the apps of the app drawer in Edit mode: how to make a folder. [CHAR LIMIT=80] -->
     <string name="all_apps_library_edit_hint">Удерживайте приложение и перетащите на другое, чтобы создать папку</string>
     <!-- Line in a folder opened in Edit mode: how to move an app in it or take it out. [CHAR LIMIT=80] -->

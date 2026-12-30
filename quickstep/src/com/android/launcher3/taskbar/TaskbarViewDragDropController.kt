@@ -31,6 +31,7 @@ import com.android.launcher3.dragndrop.DragController
 import com.android.launcher3.dragndrop.DragOptions
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.folder.FolderIcon
+import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.ItemInfo.NO_ID
@@ -352,6 +353,32 @@ class TaskbarViewDragDropController(
             if (item.id == id) return item
         }
         return null
+    }
+
+    /**
+     * Pins a folder of [apps] named [title] after the last pinned app: "Pin to taskbar" in the menu
+     * of a Start menu folder (#606). Taskbar folders show whether or not the option to make them by
+     * drag and drop is on. Returns false when the bar has no room for one more item.
+     */
+    fun pinFolder(title: CharSequence, apps: List<AppInfo>): Boolean {
+        val hotseatItems = modelCallbacks?.hotseatItems ?: return false
+        if (apps.size < 2) return false
+        if (hotseatItems.size >= activityContext.taskbarSpecsEvaluator.maxPinnableCount) return false
+        val screenId =
+            (0 until hotseatItems.size).maxOfOrNull { hotseatItems.valueAt(it)?.screenId ?: -1 }
+                ?.plus(1) ?: 0
+        val writer = activityContext.modelWriter
+        val folder = FolderInfo()
+        folder.title = title
+        writer.addItemToDatabase(folder, CONTAINER_HOTSEAT, screenId, screenId, 0)
+        apps.forEachIndexed { rank, app ->
+            val content = app.makeWorkspaceItem(activityContext)
+            content.rank = rank
+            folder.add(content)
+            writer.addOrMoveItemInDatabase(content, folder.id, 0, -1, -1)
+        }
+        modelCallbacks?.updateItemsForFolderDrop(emptySet(), setOf(folder))
+        return true
     }
 
     /**

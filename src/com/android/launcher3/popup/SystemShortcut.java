@@ -39,6 +39,7 @@ import com.android.launcher3.SecondaryDropTarget;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.icons.IconEditActivity;
 import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
+import com.android.launcher3.allapps.PcAppFolders;
 import com.android.launcher3.allapps.PrivateProfileManager;
 import com.android.launcher3.homescreenfiles.DesktopTrashIcon;
 import com.android.launcher3.dagger.LauncherComponentProvider;
@@ -330,6 +331,36 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             dismissTaskMenuView();
             AbstractFloatingView.closeAllOpenViews(mTarget);
             SendToDesktop.send(view.getContext(), mItemInfo);
+        }
+    }
+
+    /**
+     * "Add to folder" in the menu of an app of the Start menu on a PC (#606): Edit mode of the app
+     * list, where the app is dropped on another app or a folder.
+     */
+    @Nullable
+    public static <T extends ActivityContext> SystemShortcut<T> createAddToFolder(
+            T target, ItemInfo itemInfo, @Nullable View originalView) {
+        if (originalView == null
+                || !Utilities.isDesktopFormFactor(originalView.getContext())
+                || itemInfo.itemType != ITEM_TYPE_APPLICATION
+                || itemInfo.container != CONTAINER_ALL_APPS) {
+            return null;
+        }
+        return new AddToFolderShortcut<>(target, itemInfo, originalView);
+    }
+
+    private static class AddToFolderShortcut<T extends ActivityContext> extends SystemShortcut<T> {
+
+        AddToFolderShortcut(T target, ItemInfo itemInfo, @NonNull View originalView) {
+            super(R.drawable.ic_create_new_folder, R.string.all_apps_library_add_to_folder, target,
+                    itemInfo, originalView, false);
+        }
+
+        @Override
+        public void onClick(View view) {
+            dismissTaskMenuView();
+            PcAppFolders.startEditingFrom(mOriginalView);
         }
     }
 

@@ -80,6 +80,7 @@ import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.IModelWriter;
 import com.android.launcher3.model.StringCache;
 import com.android.launcher3.model.LinuxAppInfo;
+import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.model.repository.StringCacheRepository;
@@ -565,6 +566,19 @@ public interface ActivityContext extends SavedStateRegistryOwner {
 
     /** Set to manage objects that can be cleaned up along with the context */
     WeakCleanupSet getOwnerCleanupSet();
+
+    /** PC: whether {@link #pinFolderToTaskbar} can pin a Start menu folder here (#606). */
+    default boolean canPinFolderToTaskbar() {
+        return false;
+    }
+
+    /**
+     * PC: pins a folder of apps named title at the end of the taskbar's pinned apps, a Start menu
+     * folder (#606). Returns false where there is no taskbar or no room on it.
+     */
+    default boolean pinFolderToTaskbar(CharSequence title, List<AppInfo> apps) {
+        return false;
+    }
 
     /** Whether bubbles are enabled. */
     default boolean isBubbleBarEnabled() {

@@ -25,6 +25,7 @@ import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -53,6 +54,10 @@ import android.window.OnBackInvokedDispatcher;
 import androidx.recyclerview.widget.RecyclerView;
 import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.R;
+import com.android.launcher3.logging.StatsLogManager.LauncherEvent;
+import com.android.launcher3.views.ActivityContext;
+import com.android.launcher3.views.OptionsPopupView;
+import com.android.launcher3.views.OptionsPopupView.OptionItem;
 import com.android.launcher3.allapps.AlphabeticalAppsList.FastScrollSectionInfo;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.ViewHolder;
@@ -79,7 +84,7 @@ import org.json.JSONObject;
  *
  * Kept in the App Library's preferences, as lists of component#user.
  */
-final class PcAppFolders {
+public final class PcAppFolders {
     private static final String TAG = "PcAppFolders";
 
     private static final String PREF_FOLDERS = "folders";
@@ -379,10 +384,56 @@ final class PcAppFolders {
             if (item != null) open(adapter, v, item);
         });
         icon.setOnLongClickListener(v -> {
-            setEditing(v, true);
+            FolderItem item = itemOf(adapter, v);
+            if (isEditing() || item == null) {
+                setEditing(v, true);
+                return true;
+            }
+            showFolderMenu(v, item);
             return true;
         });
         return new ViewHolder(icon);
+    }
+
+    /**
+     * A hold on a folder outside Edit mode: its menu, "Pin to taskbar" where there is a taskbar
+     * (#606: a Start menu folder could not go to the taskbar) and "Edit folders".
+     */
+    private static void showFolderMenu(View icon, FolderItem item) {
+        Context context = icon.getContext();
+        ActivityContext activity = ActivityContext.lookupContext(context);
+        List<OptionItem> options = new ArrayList<>();
+        if (activity.canPinFolderToTaskbar()) {
+            options.add(new OptionItem(context, R.string.all_apps_library_pin_folder,
+                    R.drawable.ic_pin, LauncherEvent.IGNORE, v -> {
+                        boolean pinned = activity.pinFolderToTaskbar(item.name, item.apps);
+                        if (!pinned) {
+                            android.widget.Toast.makeText(context,
+                                    R.string.all_apps_library_pin_folder_full,
+                                    android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                        return true;
+                    }));
+        }
+        options.add(new OptionItem(context, R.string.all_apps_library_edit_folders,
+                R.drawable.ic_edit_no_shadow, LauncherEvent.IGNORE, v -> {
+                    setEditing(icon, true);
+                    return true;
+                }));
+        int[] location = new int[2];
+        icon.getLocationInWindow(location);
+        RectF target = new RectF(location[0], location[1], location[0] + icon.getWidth(),
+                location[1] + icon.getHeight());
+        OptionsPopupView.showNoReturn(activity, target, options, true);
+    }
+
+    /**
+     * "Add to folder" in the menu of an app of the Start menu: Edit mode in the alphabetical view,
+     * where the app can be dropped on another app or a folder (#606).
+     */
+    public static void startEditingFrom(View from) {
+        PcAppLibrary.showAlphabetical(from);
+        setEditing(from, true);
     }
 
     static void bind(ViewHolder holder, AdapterItem item) {
