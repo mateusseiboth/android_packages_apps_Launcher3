@@ -231,6 +231,20 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
     }
 
     /**
+     * PC: rebuilds this list on the thread of its own window, after a layout in progress. The
+     * taskbar's lists live on the taskbar's thread, so a rebuild of every list from the main
+     * thread crashed it (CalledFromWrongThreadException, or a RecyclerView computing a layout).
+     */
+    public void postAppsUpdated() {
+        android.view.View root = mActivityContext.getDragLayer();
+        if (root == null) {
+            onAppsUpdated();
+            return;
+        }
+        root.post(this::onAppsUpdated);
+    }
+
+    /**
      * Updates internals when the set of apps are updated.
      */
     @Override

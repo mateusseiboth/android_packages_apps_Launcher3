@@ -483,9 +483,9 @@ public final class PcAppLibrary {
         scrollToTop(from);
     }
 
-    /** Rebuilds every list, the taskbar's and the home screen's. */
+    /** Rebuilds every list, the taskbar's and the home screen's, each on its own window's thread. */
     static void refresh() {
-        for (AlphabeticalAppsList list : new ArrayList<>(sLists.keySet())) list.onAppsUpdated();
+        for (AlphabeticalAppsList list : new ArrayList<>(sLists.keySet())) list.postAppsUpdated();
     }
 
     /** A name for a new folder of target and app: their category, the more telling one. */
