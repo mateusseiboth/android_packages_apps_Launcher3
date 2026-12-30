@@ -88,6 +88,11 @@ public final class PcAppLibrary {
      * default.
      */
     private static final int MODE_ALPHABETICAL = 0, MODE_TILES = 1, MODE_CARDS = 2;
+    /**
+     * How much larger than the app list's icons the Tiles view draws its big icons at most. The
+     * icon cache makes its bitmaps that large on a PC (InvariantDeviceProfile), so they stay sharp.
+     */
+    public static final float TILE_ICON_SCALE = 1.6f;
     private static final int[] MODES = {MODE_CARDS, MODE_TILES, MODE_ALPHABETICAL};
     private static final int[] MODE_LABELS = {R.string.all_apps_library_mode_categories,
             R.string.all_apps_library_mode_tiles, R.string.all_apps_library_mode_alphabetical};
@@ -1005,7 +1010,7 @@ public final class PcAppLibrary {
             int slot = MeasureSpec.getSize(widthSpec);
             int s = square(slot);
             int q = Math.round((s - 2 * s * 0.08f) / 2);
-            int iconSize = Math.round(Math.min(q * 0.84f, mIconSize * 1.6f));
+            int iconSize = Math.round(Math.min(q * 0.84f, mIconSize * TILE_ICON_SCALE));
             int exact = MeasureSpec.makeMeasureSpec(q, MeasureSpec.EXACTLY);
             for (BubbleTextView icon : mIcons) {
                 icon.setIconSize(iconSize);

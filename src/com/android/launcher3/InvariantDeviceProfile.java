@@ -451,6 +451,14 @@ public class InvariantDeviceProfile {
         for (int i = 1; i < iconSize.length; i++) {
             maxIconSize = Math.max(maxIconSize, iconSize[i]);
         }
+        // PC: the Start menu's Tiles view draws its big icons up to PcAppLibrary.TILE_ICON_SCALE times
+        // the app list's size; cached bitmaps that small were scaled up and looked soft (#738).
+        if (Utilities.isDesktopFormFactor(context)) {
+            for (float allAppsIcon : displayOption.allAppsIconSizes) {
+                maxIconSize = Math.max(maxIconSize,
+                        allAppsIcon * com.android.launcher3.allapps.PcAppLibrary.TILE_ICON_SCALE);
+            }
+        }
         iconBitmapSize = ResourceUtils.pxFromDp(maxIconSize, metrics);
 
         fillResIconDpi = getLauncherIconDensity(iconBitmapSize);
