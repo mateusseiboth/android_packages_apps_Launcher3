@@ -60,6 +60,7 @@ import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.icu.text.MessageFormat;
+import android.text.Layout;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.StaticLayout;
@@ -151,7 +152,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     public static final int DISPLAY_PREDICTION_ROW = 8;
     public static final int DISPLAY_SEARCH_RESULT_APP_ROW = 9;
 
-    private static final float MIN_LETTER_SPACING = -0.05f;
+    // PC: labels keep their normal letter spacing and end in "..." when they do not fit. AOSP squeezed
+    // them down to -0.05 em first, and on a desktop cell the spaces of a long name almost vanished
+    // ("Loja de apps Linux" read as one word); the full name shows on hover instead.
+    private static final float MIN_LETTER_SPACING = 0f;
     private static final int MAX_SEARCH_LOOP_COUNT = 20;
     private static final Character NEW_LINE = '\n';
     private static final String EMPTY = "";
@@ -894,6 +898,33 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
         super.onTextChanged(text, start, lengthBefore, lengthAfter);
         checkForEllipsis();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        updateFullLabelTooltip();
+    }
+
+    /**
+     * PC: the full name as a tooltip when the mouse rests on an icon whose label ends in "...", on the
+     * desktop, in the Start menu and in folders. The taskbar shows no labels and has its own hover
+     * tooltip (TaskbarHoverToolTipController).
+     */
+    private void updateFullLabelTooltip() {
+        if (mDisplay == DISPLAY_TASKBAR) return;
+        CharSequence tooltip = isLabelEllipsized() ? mLastOriginalText : null;
+        if (TextUtils.equals(getTooltipText(), tooltip)) return;
+        setTooltipText(tooltip);
+    }
+
+    private boolean isLabelEllipsized() {
+        Layout layout = getLayout();
+        if (layout == null || mLastOriginalText == null) return false;
+        for (int line = 0; line < layout.getLineCount(); line++) {
+            if (layout.getEllipsisCount(line) > 0) return true;
+        }
+        return false;
     }
 
     private void checkForEllipsis() {
