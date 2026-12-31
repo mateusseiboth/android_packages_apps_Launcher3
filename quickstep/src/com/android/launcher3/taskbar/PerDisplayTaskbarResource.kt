@@ -23,6 +23,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.content.res.Configuration.configurationDiffToString
+import android.graphics.Rect
 import android.os.SystemClock
 import android.os.Trace
 import android.provider.Settings
@@ -38,6 +39,7 @@ import com.android.launcher3.taskbar.pc.PcBar
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import com.android.launcher3.util.Executors.getTaskbarUiThread
 import com.android.launcher3.util.Preconditions
+import com.android.launcher3.util.ScreenOnTracker
 import com.android.launcher3.util.SafeCloseable
 import com.android.launcher3.util.SimpleBroadcastReceiver
 import com.android.launcher3.util.SimpleBroadcastReceiver.Companion.actionsFilter
@@ -67,6 +69,21 @@ class PerDisplayTaskbarResource(
     private var isDestroyed = false
 
     private var oldConfig = windowContext.resources.configuration
+
+    /** The density and window bounds the current taskbar was made for (#771). */
+    private var taskbarDensity = 0
+    private var taskbarBounds = Rect()
+
+    /**
+     * Checks the taskbar against its display a moment after the display or its configuration
+     * changed, and when the screen turns on: the last of those changes wins, whichever way they
+     * arrive.
+     */
+    private val checkTaskbar = Runnable { checkTaskbarMatchesDisplay() }
+
+    private val screenOnListener =
+        ScreenOnTracker.ScreenOnListener { isOn -> if (isOn) scheduleTaskbarCheck() }
+            .also { ScreenOnTracker.INSTANCE.get(windowContext).addListener(it) }
     private var displayChangeSafeClosable: SafeCloseable? = null
 
     val rootLayout: FrameLayout =
@@ -82,12 +99,14 @@ class PerDisplayTaskbarResource(
             }
         }
 
+    private val windowManager: WindowManager =
+        requireNotNull(windowContext.getSystemService(WindowManager::class.java)) {
+            "WindowManager not found for $displayId"
+        }
+
     private val viewManager =
         SafeViewManager(
-            windowManager =
-                requireNotNull(windowContext.getSystemService(WindowManager::class.java)) {
-                    "WindowManager not found for $displayId"
-                },
+            windowManager = windowManager,
             rootLayout = rootLayout,
             onAdded = ::reportWindowAdded,
         )
@@ -176,6 +195,7 @@ class PerDisplayTaskbarResource(
                     configChangeCallback(this@PerDisplayTaskbarResource, configDiff)
 
                     oldConfig = Configuration(newConfig)
+                    scheduleTaskbarCheck()
                 }
 
                 override fun onLowMemory() {}
@@ -189,6 +209,7 @@ class PerDisplayTaskbarResource(
             windowContext.appComponent.displayController.getListenable(displayId)?.forEachChange(
                 getTaskbarUiThread()
             ) { _, flags ->
+                scheduleTaskbarCheck()
                 if ((flags and LauncherDisplayInfo.CHANGE_DENSITY) != 0) {
                     debugMsg("onDisplayInfoChanged: Display density changed")
                 }
@@ -216,6 +237,8 @@ class PerDisplayTaskbarResource(
     fun setCurrentTaskbar(activity: TaskbarActivityContext) {
         removeExistingTaskbar()
         taskbar = activity
+        taskbarDensity = windowContext.resources.configuration.densityDpi
+        taskbarBounds = windowManager.currentWindowMetrics.bounds
         if (!isDestroyed) {
             viewManager.addView(activity.windowLayoutParams)
         }
@@ -242,8 +265,40 @@ class PerDisplayTaskbarResource(
         viewManager.removeView()
     }
 
+    private fun scheduleTaskbarCheck() {
+        val handler = rootLayout.handler ?: return
+        handler.removeCallbacks(checkTaskbar)
+        handler.postDelayed(checkTaskbar, TASKBAR_CHECK_DELAY_MS)
+    }
+
+    /**
+     * #771: with an external monitor, closing the lid gave display 0 the monitor's 1920x1080 at
+     * 100 dpi, and opening it the panel's 1920x1200 at 160 dpi again. The window manager laid the
+     * taskbar window out at 160 dpi (a 126 px frame, a 65 px inset), but its surface kept the 79 px
+     * frame drawn at 100 dpi: the bar floated 47 px over the bottom edge, with the touch region off
+     * by as much. A taskbar made for another density or size than the display has now is made
+     * again; one that matches is laid out and drawn again, so its frame is the window's size.
+     */
+    private fun checkTaskbarMatchesDisplay() {
+        if (isDestroyed || taskbar == null) return
+        val density = windowContext.resources.configuration.densityDpi
+        val bounds = windowManager.currentWindowMetrics.bounds
+        if (density != taskbarDensity || bounds != taskbarBounds) {
+            debugMsg(
+                "checkTaskbarMatchesDisplay: made for $taskbarDensity dpi $taskbarBounds, " +
+                    "display now $density dpi $bounds: recreating"
+            )
+            configChangeCallback(this, ActivityInfo.CONFIG_DENSITY)
+            return
+        }
+        rootLayout.requestLayout()
+        rootLayout.invalidate()
+    }
+
     override fun cleanup() {
         isDestroyed = true
+        rootLayout.handler?.removeCallbacks(checkTaskbar)
+        ScreenOnTracker.INSTANCE.get(windowContext).removeListener(screenOnListener)
         debugMsg("destroy removeTaskbarRootViewFromWindow")
         removeTaskbarRootViewFromWindow()
 
@@ -272,6 +327,9 @@ class PerDisplayTaskbarResource(
 
     companion object {
         private const val TAG = "PerDisplayTaskbarResource"
+
+        /** How long after a display or configuration change the taskbar is checked (#771). */
+        private const val TASKBAR_CHECK_DELAY_MS = 500L
 
         /**
          * All the configurations which do not initiate taskbar recreation. This includes all the
