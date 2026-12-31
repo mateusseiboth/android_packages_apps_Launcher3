@@ -25,6 +25,7 @@ import android.hardware.input.InputManager.KeyGestureEventHandler
 import android.hardware.input.KeyGestureEvent
 import android.hardware.input.KeyGestureEvent.ACTION_GESTURE_COMPLETE
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_ALL_APPS
+import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_PC_PROJECTION_MODES
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_RECENT_APPS
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_RECENT_APPS_SWITCHER
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_REJECT_HOME_ON_EXTERNAL_DISPLAY
@@ -80,6 +81,7 @@ constructor(
                 KEY_GESTURE_TYPE_RECENT_APPS,
                 KEY_GESTURE_TYPE_RECENT_APPS_SWITCHER,
                 KEY_GESTURE_TYPE_REJECT_HOME_ON_EXTERNAL_DISPLAY,
+                KEY_GESTURE_TYPE_PC_PROJECTION_MODES,
             )
         ) { event: KeyGestureEvent ->
             if (!isUserSetupCompleted) return@KeyGestureHelper
@@ -104,6 +106,13 @@ constructor(
                             triggeredFromAltTab = true,
                             triggeredFromHomeKey = false,
                         )
+                    }
+                }
+                // PC (#772): Meta+P, the projection switcher over the screen; each press of it
+                // while it is open moves to the next choice.
+                KEY_GESTURE_TYPE_PC_PROJECTION_MODES -> {
+                    if (event.action == ACTION_GESTURE_COMPLETE && !event.isCancelled) {
+                        component.binder.onPcProjectionModes(event.displayId)
                     }
                 }
                 else ->

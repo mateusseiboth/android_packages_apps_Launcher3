@@ -1430,6 +1430,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (mPcProjectionSwitch != null) {
+            mPcProjectionSwitch.close();
+        }
         getContentResolver().unregisterContentObserver(mStatusExitObserver);
         getContentResolver().unregisterContentObserver(mScreenFilledObserver);
         mAutoHideHandler.removeCallbacks(mAutoHideRunnable);
@@ -1521,6 +1524,18 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     public void closeFloatingViews() {
         AbstractFloatingView.closeAllOpenViews(this);
         mControllers.uiController.closeOpenLauncherViews();
+    }
+
+    @Nullable
+    private com.android.launcher3.taskbar.pc.PcProjectionSwitch mPcProjectionSwitch;
+
+    /** PC (#772): Meta+P opens the projection switcher, or moves to its next choice. */
+    public void showPcProjectionModes() {
+        if (mPcProjectionSwitch == null) {
+            mPcProjectionSwitch = new com.android.launcher3.taskbar.pc.PcProjectionSwitch(
+                    this, mControllers.taskbarOverlayController);
+        }
+        mPcProjectionSwitch.openOrAdvance();
     }
 
     /**

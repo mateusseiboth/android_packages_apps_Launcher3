@@ -1083,6 +1083,17 @@ public class TaskbarManagerImpl {
         taskbar.closeFloatingViews();
     }
 
+    /** PC (#772): Meta+P on that display, else on the main one. */
+    public void showPcProjectionModes(int displayId) {
+        TaskbarActivityContext taskbar = getTaskbarForDisplay(displayId);
+        if (taskbar == null) {
+            taskbar = getTaskbarForDisplay(getPrimaryDisplayId());
+        }
+        if (taskbar != null) {
+            taskbar.showPcProjectionModes();
+        }
+    }
+
     public void finishBarAnimations(int displayId) {
         TaskbarActivityContext taskbar = getTaskbarForDisplay(displayId);
         if (taskbar != null) {

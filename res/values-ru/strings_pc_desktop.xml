@@ -117,4 +117,12 @@
     <string name="overview_desk_limit">Можно создать не более <xliff:g id="count" example="4">%1$d</xliff:g> рабочих столов</string>
     <!-- Overview's desk strip: tooltip of the dimmed Add desktop button when no desk can be added. [CHAR LIMIT=60] -->
     <string name="overview_desk_limit_reached">Больше нельзя добавить рабочие столы</string>
+    <!-- Meta+P, the projection switcher (#772). -->
+    <string name="pc_projection_switch_title">Экраны</string>
+    <string name="pc_projection_pc_only">Только экран ПК</string>
+    <string name="pc_projection_duplicate">Дублировать</string>
+    <string name="pc_projection_extend">Расширить</string>
+    <string name="pc_projection_second_only">Только второй экран</string>
+    <string name="pc_projection_switch_monitors">Монитор</string>
+    <string name="pc_projection_all_monitors">Все мониторы</string>
 </resources>

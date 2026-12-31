@@ -53,6 +53,9 @@ interface TaskbarManager {
     /** Closes the taskbar's All Apps and the floating views of the taskbar and launcher. */
     fun closeFloatingViews(displayId: Int)
 
+    /** PC (#772): Meta+P, the projection switcher (PcProjectionSwitch) on that display. */
+    fun showPcProjectionModes(displayId: Int) {}
+
     fun finishBarAnimations(displayId: Int)
 
     fun touchAutoDim(displayId: Int, reset: Boolean)

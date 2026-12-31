@@ -104,4 +104,12 @@
     <string name="pc_bar_menu_task_manager">任务管理器</string>
     <string name="added_to_desktop_toast">已将%1$s添加到桌面</string>
     <string name="taskbar_hover_preview_close">关闭窗口</string>
+    <!-- Meta+P, the projection switcher (#772). -->
+    <string name="pc_projection_switch_title">屏幕</string>
+    <string name="pc_projection_pc_only">仅电脑屏幕</string>
+    <string name="pc_projection_duplicate">复制</string>
+    <string name="pc_projection_extend">扩展</string>
+    <string name="pc_projection_second_only">仅第二屏幕</string>
+    <string name="pc_projection_switch_monitors">显示器</string>
+    <string name="pc_projection_all_monitors">所有显示器</string>
 </resources>

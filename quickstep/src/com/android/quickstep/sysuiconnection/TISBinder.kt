@@ -141,6 +141,11 @@ internal constructor(
         }
     }
 
+    /** PC (#772): Meta+P opens the projection switcher, or moves to its next choice. */
+    fun onPcProjectionModes(displayId: Int) = withState {
+        taskbarManager.showPcProjectionModes(displayId)
+    }
+
     @BinderThread
     override fun onOverviewHidden(triggeredFromAltTab: Boolean, triggeredFromHomeKey: Boolean) {
         if (!triggeredFromAltTab || triggeredFromHomeKey) return

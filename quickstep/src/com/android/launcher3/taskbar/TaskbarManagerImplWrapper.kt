@@ -93,6 +93,10 @@ class TaskbarManagerImplWrapper @Inject constructor(implProvider: Provider<Taskb
         getTaskbarUiThread().execute { impl.closeFloatingViews(displayId) }
     }
 
+    override fun showPcProjectionModes(displayId: Int) {
+        getTaskbarUiThread().execute { impl.showPcProjectionModes(displayId) }
+    }
+
     override fun finishBarAnimations(displayId: Int) {
         getTaskbarUiThread().execute { impl.finishBarAnimations(displayId) }
     }

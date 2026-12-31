@@ -117,4 +117,13 @@
     <string name="overview_desk_limit">You can have up to <xliff:g id="count" example="4">%1$d</xliff:g> desktops</string>
     <!-- Overview's desk strip: tooltip of the dimmed Add desktop button when no desk can be added. [CHAR LIMIT=60] -->
     <string name="overview_desk_limit_reached">No more desktops can be added</string>
+    <!-- Meta+P, the projection switcher (#772). -->
+    <string name="pc_projection_switch_title">Screens</string>
+    <string name="pc_projection_pc_only">PC screen only</string>
+    <string name="pc_projection_duplicate">Duplicate</string>
+    <string name="pc_projection_extend">Extend</string>
+    <string name="pc_projection_second_only">Second screen only</string>
+    <string name="pc_projection_switch_monitors">Monitor</string>
+    <string name="pc_projection_all_monitors">All monitors</string>
+    <string name="pc_projection_monitor">%1$d. %2$s</string>
 </resources>

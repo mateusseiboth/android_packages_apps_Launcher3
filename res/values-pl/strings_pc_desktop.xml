@@ -61,4 +61,12 @@
     <string name="pc_bar_menu_task_manager">Menedżer zadań</string>
     <string name="added_to_desktop_toast">%1$s dodano do pulpitu</string>
     <string name="taskbar_hover_preview_close">Zamknij okno</string>
+    <!-- Meta+P, the projection switcher (#772). -->
+    <string name="pc_projection_switch_title">Ekrany</string>
+    <string name="pc_projection_pc_only">Tylko ekran komputera</string>
+    <string name="pc_projection_duplicate">Duplikuj</string>
+    <string name="pc_projection_extend">Rozszerz</string>
+    <string name="pc_projection_second_only">Tylko drugi ekran</string>
+    <string name="pc_projection_switch_monitors">Monitor</string>
+    <string name="pc_projection_all_monitors">Wszystkie monitory</string>
 </resources>
