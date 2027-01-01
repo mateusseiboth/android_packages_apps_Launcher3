@@ -32,6 +32,10 @@ public class LauncherRootView extends InsettableFrameLayout {
     private boolean mDisallowBackGesture;
     @ViewDebug.ExportedProperty(category = "launcher")
     private boolean mForceHideBackArrow;
+    // PC (#793): the home stays visible behind desktop windows, where its exclusion covered the
+    // screen's edges around them and the back gesture of the focused window did nothing. Home only
+    // refuses the gesture while it has focus.
+    private boolean mHasWindowFocus = true;
 
     private final SysUiScrim mSysUiScrim;
 
@@ -92,6 +96,8 @@ public class LauncherRootView extends InsettableFrameLayout {
     @Override
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
+        mHasWindowFocus = hasWindowFocus;
+        setDisallowBackGesture(mDisallowBackGesture);
         if (mWindowStateListener != null) {
             mWindowStateListener.onWindowFocusChanged(hasWindowFocus);
         }
@@ -129,7 +135,8 @@ public class LauncherRootView extends InsettableFrameLayout {
             return;
         }
         mDisallowBackGesture = disallowBackGesture;
-        setSystemGestureExclusionRects((mForceHideBackArrow || mDisallowBackGesture)
+        boolean isExcluded = mForceHideBackArrow || (mDisallowBackGesture && mHasWindowFocus);
+        setSystemGestureExclusionRects(isExcluded
                 ? SYSTEM_GESTURE_EXCLUSION_RECT
                 : Collections.emptyList());
     }
