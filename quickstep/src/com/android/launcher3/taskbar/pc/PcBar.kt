@@ -485,6 +485,18 @@ class PcBar(
         deviceProfile.taskbarProfile = profile.copy(height = taskbarHeightPx)
     }
 
+    /**
+     * The taskbar's profile takes the app buttons' icon size: TaskbarDeviceProfileFactory set the
+     * stock taskbar icon (44 dp), and a folder's preview follows the profile (FolderProfile), so
+     * folders were bigger than the [iconSizePx] buttons and sat lower in the same tile (#606).
+     */
+    fun applyIconSize(deviceProfile: DeviceProfile) {
+        if (deviceProfile.workspaceProfile.iconSizePx == iconSizePx) return
+        deviceProfile.workspaceProfile = deviceProfile.workspaceProfile.changeIconSize(iconSizePx)
+        deviceProfile.folderProfile =
+            deviceProfile.updateAvailableFolderCellDimensions(context.resources, context)
+    }
+
     /** Top of the app buttons in the taskbar view, centered on the bar above the gap. */
     fun getIconTopPx(viewHeight: Int, iconHeight: Int): Int =
         viewHeight - bottomGapPx - barHeightPx + (barHeightPx - iconHeight) / 2

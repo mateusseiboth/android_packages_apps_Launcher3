@@ -705,6 +705,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                             );
                     if (mPcBar != null) {
                         mPcBar.applyTaskbarHeight(deviceProfile);
+                        mPcBar.applyIconSize(deviceProfile);
                     }
                 };
         mDeviceProfile = originDeviceProfile.toBuilder()
