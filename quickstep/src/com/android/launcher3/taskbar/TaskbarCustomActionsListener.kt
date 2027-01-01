@@ -43,11 +43,17 @@ class TaskbarCustomActionsListener(private val taskbarContext: BaseTaskbarContex
     }
 
     override fun onStartDrag(target: View, btv: BubbleTextView?) {
+        val dragController = taskbarContext.dragController as? TaskbarDragController
+        // A taskbar folder moves among the pinned apps (#606).
+        if (btv == null && target is FolderIcon) {
+            dragController?.startFolderDragWithMouse(target)
+            return
+        }
         if (btv == null) return
 
         val info = btv.tag as? ItemInfoWithIcon
         if (info?.isNotPinnable == true) return
 
-        (taskbarContext.dragController as? TaskbarDragController)?.startDragWithMouse(btv)
+        dragController?.startDragWithMouse(btv)
     }
 }

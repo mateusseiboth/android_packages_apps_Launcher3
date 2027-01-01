@@ -398,14 +398,21 @@ class TaskbarViewDragDropController(
         return folder
     }
 
-    /** Returns the [ItemInfo] from the dragged object. */
+    /**
+     * Returns the [ItemInfo] from the dragged object. A taskbar folder only moves among the pinned
+     * items (#606): it is never unpinned by a drag, see [extractUnpinnableItemInfo].
+     */
     private fun extractItemInfoFromDragObject(dragObject: DropTarget.DragObject?): ItemInfo? {
         return when (val dragItemInfo = dragObject?.dragInfo) {
             is WorkspaceItemInfo -> dragItemInfo
             is WorkspaceItemFactory -> dragItemInfo.makeWorkspaceItem(activityContext)
+            is FolderInfo -> dragItemInfo.takeIf { isDraggedInfoFromHotseat(it) }
             else -> null
         }
     }
+
+    private fun extractUnpinnableItemInfo(dragObject: DropTarget.DragObject?): ItemInfo? =
+        extractItemInfoFromDragObject(dragObject)?.takeUnless { it is FolderInfo }
 
     private fun isDraggedInfoFromHotseat(draggedInfo: ItemInfo): Boolean {
         return draggedInfo.id != ItemInfo.NO_ID && draggedInfo.container == CONTAINER_HOTSEAT
@@ -429,8 +436,8 @@ class TaskbarViewDragDropController(
             tooltipController.hide()
             if (dragObject == null) return
 
+            val itemToUnpin = extractUnpinnableItemInfo(dragObject) ?: return
             dragUpdatedModel = true
-            val itemToUnpin = extractItemInfoFromDragObject(dragObject) ?: return
             // Remove dragged views immediately - model update will end up removing the dragged item
             // views too, but may do so with a delay, and cause an item removal animation to run.
             taskbarPinDelegate.removeDraggedView()
@@ -441,7 +448,7 @@ class TaskbarViewDragDropController(
 
         override fun onDragEnter(dragObject: DropTarget.DragObject?) {
             dragObject ?: return
-            val draggedInfo = extractItemInfoFromDragObject(dragObject) ?: return
+            val draggedInfo = extractUnpinnableItemInfo(dragObject) ?: return
             if (isDraggedInfoFromHotseat(draggedInfo)) {
                 if (tooltipController.isActive()) {
                     tooltipController.hide()
@@ -460,7 +467,8 @@ class TaskbarViewDragDropController(
         }
 
         override fun acceptDrop(dragObject: DropTarget.DragObject?): Boolean {
-            return true
+            // A folder dropped here goes back to its place.
+            return dragObject?.dragInfo !is FolderInfo
         }
 
         override fun prepareAccessibilityDrop() {

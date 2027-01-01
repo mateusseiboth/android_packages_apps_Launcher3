@@ -73,10 +73,12 @@ import com.android.launcher3.dragndrop.DragView;
 import com.android.launcher3.dragndrop.DraggableView;
 import com.android.launcher3.dragndrop.SystemDragItemInfo;
 import com.android.launcher3.folder.Folder;
+import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.graphics.DragPreviewProvider;
 import com.android.launcher3.icons.FastBitmapDrawable;
 import com.android.launcher3.logger.LauncherAtom.ContainerInfo;
 import com.android.launcher3.logging.StatsLogManager;
+import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.popup.PopupContainerWithArrow;
@@ -219,6 +221,9 @@ public class TaskbarDragController extends DragController implements
         if (view instanceof BubbleTextHolder) {
             view = ((BubbleTextHolder) view).getBubbleText();
         }
+        if (view instanceof FolderIcon folderIcon && !mDisallowLongClick) {
+            return startFolderDrag(folderIcon, new DragOptions());
+        }
         if (!(view instanceof BubbleTextView) || mDisallowLongClick) {
             return false;
         }
@@ -238,6 +243,59 @@ public class TaskbarDragController extends DragController implements
         DragOptions dragOptions = new DragOptions();
         dragOptions.isMouseDrag = true;
         return startDragWithOptions(view, null, null, dragOptions);
+    }
+
+    /** Starts dragging a taskbar folder with the mouse, as {@link #startDragWithMouse}. */
+    public boolean startFolderDragWithMouse(FolderIcon folderIcon) {
+        DragOptions dragOptions = new DragOptions();
+        dragOptions.isMouseDrag = true;
+        return startFolderDrag(folderIcon, dragOptions);
+    }
+
+    /**
+     * Drags a folder of the taskbar to another place among the pinned items (#606). A folder only
+     * moves inside the taskbar: no popup first, no drag to other windows; dropped anywhere else it
+     * goes back.
+     */
+    private boolean startFolderDrag(FolderIcon folderIcon, DragOptions dragOptions) {
+        if (!enableTaskbarDragAndDrop() || !(folderIcon.getTag() instanceof FolderInfo info)) {
+            return false;
+        }
+        TestLogging.recordEvent(TestProtocol.SEQUENCE_MAIN, "onTaskbarItemLongClick");
+        Trace.beginAsyncSection("TaskbarDragController.dragStartToDragEnd", INTERNAL_DRAG_COOKIE);
+        mActivity.onDragStart();
+        folderIcon.post(() -> {
+            folderIcon.clearFocus();
+            folderIcon.setPressed(false);
+            DragPreviewProvider previewProvider = new DragPreviewProvider(folderIcon);
+            Drawable drawable = previewProvider.createDrawable();
+            float scale = previewProvider.getScaleAndPosition(drawable, mTempXY);
+            Rect dragRect = new Rect();
+            folderIcon.getSourceVisualDragBounds(dragRect);
+            dragOptions.preDragCondition = createScaleEndPreDragCondition();
+            Point dragOffset = dragOptions.preDragCondition.getDragOffset();
+            startDrag(
+                    drawable,
+                    /* view = */ null,
+                    /* originalView = */ folderIcon,
+                    mTempXY[0] + dragOffset.x,
+                    mTempXY[1] + dragRect.top + dragOffset.y,
+                    (View target, DropTarget.DragObject d, boolean success) ->
+                            mIsDropHandledByDropTarget = success /* DragSource */,
+                    info,
+                    dragRect,
+                    scale,
+                    scale,
+                    dragOptions);
+            mControllers.taskbarAutohideSuspendController.updateFlag(
+                    TaskbarAutohideSuspendController.FLAG_AUTOHIDE_SUSPEND_DRAGGING, true);
+            mControllers.taskbarStashController.updateAndAnimateTransientTaskbar(false);
+        });
+        return true;
+    }
+
+    private boolean isFolderDrag() {
+        return mDragObject != null && mDragObject.originalView instanceof FolderIcon;
     }
 
     private boolean startDragWithOptions(BubbleTextView btv,
@@ -298,29 +356,7 @@ public class TaskbarDragController extends DragController implements
 
         if (dragOptions.preDragCondition == null) {
             // Fallback pre-drag condition.
-            dragOptions.preDragCondition = new DragOptions.PreDragCondition() {
-                private DragView mDragView;
-
-                @Override
-                public boolean shouldStartDrag(double distanceDragged) {
-                    return mDragView != null && mDragView.isScaleAnimationFinished();
-                }
-
-                @Override
-                public void onPreDragStart(DropTarget.DragObject dragObject) {
-                    mDragView = dragObject.dragView;
-
-                    if (!shouldStartDrag(0)) {
-                        mDragView.setOnScaleAnimEndCallback(
-                                TaskbarDragController.this::onPreDragAnimationEnd);
-                    }
-                }
-
-                @Override
-                public void onPreDragEnd(DropTarget.DragObject dragObject, boolean dragStarted) {
-                    mDragView = null;
-                }
-            };
+            dragOptions.preDragCondition = createScaleEndPreDragCondition();
         }
 
         Point dragOffset = dragOptions.preDragCondition.getDragOffset();
@@ -337,6 +373,33 @@ public class TaskbarDragController extends DragController implements
                 scale * iconScale,
                 scale,
                 dragOptions);
+    }
+
+    /** A pre-drag that ends when the drag view has scaled up. */
+    private DragOptions.PreDragCondition createScaleEndPreDragCondition() {
+        return new DragOptions.PreDragCondition() {
+            private DragView mDragView;
+
+            @Override
+            public boolean shouldStartDrag(double distanceDragged) {
+                return mDragView != null && mDragView.isScaleAnimationFinished();
+            }
+
+            @Override
+            public void onPreDragStart(DropTarget.DragObject dragObject) {
+                mDragView = dragObject.dragView;
+
+                if (!shouldStartDrag(0)) {
+                    mDragView.setOnScaleAnimEndCallback(
+                            TaskbarDragController.this::onPreDragAnimationEnd);
+                }
+            }
+
+            @Override
+            public void onPreDragEnd(DropTarget.DragObject dragObject, boolean dragStarted) {
+                mDragView = null;
+            }
+        };
     }
 
     @Override
@@ -403,9 +466,10 @@ public class TaskbarDragController extends DragController implements
         super.callOnDragStart();
         updateIsDragging();
 
-        if (enableTaskbarDragAndDrop()
-                && mDragObject.originalView instanceof BubbleTextView originalView) {
-            mControllers.taskbarViewDragDropController.onTaskbarItemViewDragStart(originalView);
+        if (enableTaskbarDragAndDrop() && (mDragObject.originalView instanceof BubbleTextView
+                || mDragObject.originalView instanceof FolderIcon)) {
+            mControllers.taskbarViewDragDropController.onTaskbarItemViewDragStart(
+                    (View) mDragObject.originalView);
         }
 
         // Don't start new system drag when already handling a system drag from another window.
@@ -415,9 +479,9 @@ public class TaskbarDragController extends DragController implements
             return;
         }
 
-        // Pre-drag has ended, start the global system drag.
-        boolean startedSystemDrag =
-                startSystemDragIfNeeded((BubbleTextView) mDragObject.originalView);
+        // Pre-drag has ended, start the global system drag. A folder stays in the taskbar.
+        boolean startedSystemDrag = !isFolderDrag()
+                && startSystemDragIfNeeded((BubbleTextView) mDragObject.originalView);
         if (!startedSystemDrag) {
             AbstractFloatingView.closeAllOpenViewsExcept(mActivity, TYPE_TASKBAR_ALL_APPS);
         }
@@ -702,6 +766,9 @@ public class TaskbarDragController extends DragController implements
                     mControllers.taskbarViewDragDropController.onTaskbarItemViewDragEnd(
                             originalView);
                 }
+            } else if (mDragObject.originalView instanceof FolderIcon folderIcon
+                    && enableTaskbarDragAndDrop()) {
+                mControllers.taskbarViewDragDropController.onTaskbarItemViewDragEnd(folderIcon);
             }
 
             mControllers.taskbarAutohideSuspendController.updateFlag(
@@ -736,7 +803,8 @@ public class TaskbarDragController extends DragController implements
 
     @Override
     protected void endDrag() {
-        if (mDisallowGlobalDrag && !mIsDropHandledByDropTarget) {
+        // A folder has no global drag either: dropped outside the taskbar it flies back.
+        if ((mDisallowGlobalDrag || isFolderDrag()) && !mIsDropHandledByDropTarget) {
             // We need to explicitly set deferDragViewCleanupPostAnimation to true here so the
             // super call doesn't remove it from the drag layer before the animation completes.
             // This variable gets set in to false in super.dispatchDropComplete() because it
@@ -900,9 +968,9 @@ public class TaskbarDragController extends DragController implements
 
         int[] toPosition = target.getLocationOnScreen();
         float iconSize = target.getWidth();
-        if (target instanceof BubbleTextView) {
+        if (target instanceof DraggableView draggable) {
             Rect bounds = new Rect();
-            ((BubbleTextView) target).getSourceVisualDragBounds(bounds);
+            draggable.getSourceVisualDragBounds(bounds);
             toPosition[0] += bounds.left;
             toPosition[1] += bounds.top;
             iconSize = bounds.width();
