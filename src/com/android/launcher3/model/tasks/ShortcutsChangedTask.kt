@@ -21,6 +21,7 @@ import com.android.launcher3.LauncherModel.ModelUpdateTask
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
 import com.android.launcher3.model.AllAppsList
 import com.android.launcher3.model.BgDataModel
+import com.android.launcher3.model.LinuxApps
 import com.android.launcher3.model.ModelTaskController
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.shortcuts.ShortcutKey
@@ -81,8 +82,9 @@ class ShortcutsChangedTask(
                         if (!itemFilter.invoke(it)) return@updateAndCollectWorkspaceItemInfos false
                         val shortcutId =
                             it.deepShortcutId ?: return@updateAndCollectWorkspaceItemInfos false
+                        // A Linux app that is gone goes with the shortcuts no longer available (#799).
                         val fullDetails =
-                            pinnedShortcuts[shortcutId]
+                            pinnedShortcuts[shortcutId]?.takeUnless { LinuxApps.isRemovedApp(it) }
                                 ?: return@updateAndCollectWorkspaceItemInfos false
 
                         nonPinnedIds.remove(shortcutId)

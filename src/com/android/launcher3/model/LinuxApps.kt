@@ -109,6 +109,18 @@ object LinuxApps {
             }
     }
 
+    /**
+     * A Linux app that is gone, uninstalled or with its container deleted (#799): PcWayland disables its
+     * shortcut, and pinned it would stay as a disabled icon that the taskbar cannot unpin. The model removes
+     * its items instead (ShortcutsChangedTask). Shortcuts disabled by a restore are not PcWayland's doing.
+     */
+    @JvmStatic
+    fun isRemovedApp(packageName: String?, disabledReason: Int): Boolean =
+        packageName == PACKAGE && disabledReason == ShortcutInfo.DISABLED_REASON_BY_APP
+
+    @JvmStatic
+    fun isRemovedApp(shortcut: ShortcutInfo): Boolean = isRemovedApp(shortcut.`package`, shortcut.disabledReason)
+
     /** Starts the Linux app of [info]; true when the shortcut service took it. */
     @JvmStatic
     fun start(context: Context, info: LinuxAppInfo, options: Bundle?): Boolean {

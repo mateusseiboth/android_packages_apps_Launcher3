@@ -17,6 +17,7 @@
 package com.android.launcher3.model
 
 import android.content.ComponentName
+import android.content.pm.ShortcutInfo
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,5 +50,26 @@ class LinuxAppsTest {
     fun eachLinuxApp_hasItsOwnComponent() {
         assertThat(LinuxApps.componentOf("debian/a")).isNotEqualTo(LinuxApps.componentOf("debian/b"))
         assertThat(LinuxApps.componentOf("debian/a").packageName).isEqualTo(LinuxApps.PACKAGE)
+    }
+
+    @Test
+    fun aLinuxAppPcWaylandDisabled_isRemoved() {
+        // PcWayland disables the shortcut of an app that is gone: uninstalled, or its container deleted (#799).
+        assertThat(LinuxApps.isRemovedApp(LinuxApps.PACKAGE, ShortcutInfo.DISABLED_REASON_BY_APP)).isTrue()
+    }
+
+    @Test
+    fun anEnabledLinuxApp_isNotRemoved() {
+        assertThat(LinuxApps.isRemovedApp(LinuxApps.PACKAGE, ShortcutInfo.DISABLED_REASON_NOT_DISABLED)).isFalse()
+    }
+
+    @Test
+    fun aLinuxAppDisabledByARestore_isNotRemoved() {
+        assertThat(LinuxApps.isRemovedApp(LinuxApps.PACKAGE, ShortcutInfo.DISABLED_REASON_VERSION_LOWER)).isFalse()
+    }
+
+    @Test
+    fun otherAppsDisabledShortcuts_areNotRemoved() {
+        assertThat(LinuxApps.isRemovedApp("org.lineageos.pcfiles", ShortcutInfo.DISABLED_REASON_BY_APP)).isFalse()
     }
 }
