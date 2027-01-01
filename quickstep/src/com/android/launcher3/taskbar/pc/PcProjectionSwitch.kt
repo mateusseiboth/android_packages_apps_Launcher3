@@ -28,19 +28,22 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.android.launcher3.R
 import com.android.launcher3.taskbar.overlay.TaskbarOverlayContext
 import com.android.launcher3.taskbar.overlay.TaskbarOverlayController
 import com.android.launcher3.util.Themes
+import com.android.launcher3.views.BaseDragLayer
 
 /**
  * Meta+P (#772): what a connected monitor shows, chosen over whatever is on the screen like the
  * Alt+Tab switcher (same panel, corners and colors). Meta+P again or the arrow keys move between
- * the choices, Enter or letting go of Meta applies, Esc closes, a click applies at once. With more
- * than one monitor a second row picks which one to extend or duplicate to (all, or only one).
+ * the choices, Enter applies, Esc closes, a click applies at once. With more than one monitor a
+ * second row picks which one to extend or duplicate to (all, or only one).
+ *
+ * Letting go of Meta cannot apply: KeyGestureController consumes both Meta keys, so the window
+ * never sees them (Alt+Tab gets its Alt release as a gesture from the system instead).
  *
  * The choice is Settings.Global pc_projection_mode (and pc_projection_display for the monitor),
  * the setting of Settings > Display > Multiple screens; DisplayManagerService applies it.
@@ -71,14 +74,11 @@ class PcProjectionSwitch(
         overlayContext = overlay
         val view = Panel(overlay)
         panel = view
-        overlay.dragLayer.addView(
-            view,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER,
-            ),
-        )
+        // BaseDragLayer takes only its own LayoutParams and would rebuild others without gravity.
+        val params = BaseDragLayer.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        params.gravity = Gravity.CENTER
+        overlay.dragLayer.addView(view, params)
         view.requestFocus()
         view.refresh()
     }
@@ -150,7 +150,14 @@ class PcProjectionSwitch(
 
         init {
             orientation = VERTICAL
-            setBackgroundResource(R.drawable.keyboard_quick_switch_view_background)
+            // KeyboardQuickSwitchView paints this in onDraw (its drawable is transparent).
+            background = GradientDrawable().apply {
+                cornerRadius =
+                    res.getDimensionPixelSize(R.dimen.keyboard_quick_switch_view_radius).toFloat()
+                setColor(context.getColor(R.color.materialColorSurfaceBright))
+                setStroke(res.getDimensionPixelSize(R.dimen.transient_taskbar_stroke_width),
+                    context.getColor(R.color.taskbar_stroke))
+            }
             setPadding(spacing, spacing, spacing, spacing)
             isFocusable = true
             isFocusableInTouchMode = true
@@ -227,8 +234,6 @@ class PcProjectionSwitch(
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             val down = event.action == KeyEvent.ACTION_DOWN
             when (event.keyCode) {
-                KeyEvent.KEYCODE_META_LEFT, KeyEvent.KEYCODE_META_RIGHT ->
-                    if (!down) apply()
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE ->
                     if (!down) apply()
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> if (!down) close()
