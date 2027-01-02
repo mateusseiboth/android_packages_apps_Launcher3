@@ -115,7 +115,11 @@ class VoiceInteractionWindowController(val context: TaskbarActivityContext) :
     }
 
     fun setIsVoiceInteractionWindowVisible(visible: Boolean, skipAnim: Boolean) {
-        if (isVoiceInteractionWindowVisible == visible || context.isPhoneMode) {
+        // PC (#687): a PC's bar keeps its apps while an assistant window shows. Gemini Live keeps
+        // its window up for a whole screen share, and the dock stayed empty while the person went
+        // on using the desktop.
+        if (isVoiceInteractionWindowVisible == visible || context.isPhoneMode ||
+            context.pcBar != null) {
             return
         }
         isVoiceInteractionWindowVisible = visible
